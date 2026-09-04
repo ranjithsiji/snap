@@ -407,6 +407,33 @@ class Round
     }
 
     /**
+     * Returns a finalized judging round to paused, after an accidental
+     * finalize.
+     *
+     * Finalizing is meant to be final, and the ordinary lifecycle offers no
+     * way back, which is what keeps published results trustworthy. But the
+     * button sits next to Pause, and a misclick would otherwise cost the
+     * round's whole vote history. This is the correction for that, reserved
+     * to admins and refused once a round has been derived from this one.
+     *
+     * Paused rather than Active: reopening restores the votes without
+     * reopening voting, so an admin fixing a misclick cannot accidentally
+     * let new votes in. Whoever runs the contest activates it deliberately.
+     */
+    public function reopenJudging(): void
+    {
+        if ($this->votingMethod === VotingMethod::Meeting) {
+            throw new \LogicException('Use reopenMeeting() for a jury meeting.');
+        }
+
+        if ($this->state !== RoundState::Finalized) {
+            throw new \LogicException('Only a finalized round can be reopened.');
+        }
+
+        $this->state = RoundState::Paused;
+    }
+
+    /**
      * Whether a juror may cast a vote right now. Both the explicit state and
      * the deadline have to allow it.
      */

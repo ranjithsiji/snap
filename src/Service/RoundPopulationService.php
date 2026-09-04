@@ -12,6 +12,7 @@ use JuryTool\Domain\Entity\RoundImage;
 use JuryTool\Domain\Entity\User;
 use JuryTool\Domain\Enum\RoundState;
 use JuryTool\Domain\Enum\UserRole;
+use JuryTool\Domain\Enum\VotingMethod;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
@@ -262,5 +263,50 @@ class RoundPopulationService
 
         $round->setState($target);
         $this->em->flush();
+    }
+
+    /**
+     * Undoes an accidental finalize, returning a judging round to paused.
+     *
+     * Finalized is otherwise terminal, and deliberately so: results are
+     * published from it and the next round is derived from it. The one
+     * situation that rule serves badly is the misclick — Finalize sits
+     * beside Pause, and without a way back a stray click would strand a
+     * round's entire vote history. Admin-only, for that reason.
+     *
+     * A round that something was already derived from cannot be reopened.
+     * The child round's images were selected from these exact results, so
+     * letting the votes move again would leave it built on a set that no
+     * longer exists. Deleting the child first makes that consequence
+     * explicit rather than silent.
+     */
+    public function reopen(Round $round): void
+    {
+        if (!$round->getState()->isFinal()) {
+            throw new RuntimeException('Only a finalized round can be reopened.');
+        }
+
+        if ($round->getVotingMethod() === VotingMethod::Meeting) {
+            throw new RuntimeException(
+                'A jury meeting is reopened from the meeting screen, not here.'
+            );
+        }
+
+        $child = $this->em->getRepository(Round::class)
+            ->findOneBy(['derivedFrom' => $round]);
+
+        if ($child !== null) {
+            throw new RuntimeException(sprintf(
+                'Round "%s" was derived from this one. Delete it first — its images '
+                . 'were chosen from these results, so reopening would leave it built '
+                . 'on results that no longer exist.',
+                $child->getName(),
+            ));
+        }
+
+        $round->reopenJudging();
+        $this->em->flush();
+
+        $this->logger->info('Finalized round reopened', ['round' => $round->getId()]);
     }
 }

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { cdxIconAdd, cdxIconEdit, cdxIconTrash } from '@wikimedia/codex-icons'
+import { cdxIconAdd, cdxIconEdit, cdxIconTrash, cdxIconUndo } from '@wikimedia/codex-icons'
 import {
   CdxButton,
   CdxIcon,
@@ -164,6 +164,10 @@ async function loadStructure() {
  */
 const pendingDelete = ref(null)
 
+// A finalized round an admin has asked to reopen, held while the
+// confirmation dialog is up.
+const pendingReopen = ref(null)
+
 /** Inline project editing, since projects have no form view of their own. */
 const projectEdit = ref(null)
 
@@ -225,6 +229,32 @@ async function setRoundState(round, state) {
     error.value = e.message
   } finally {
     busy.value = false
+  }
+}
+
+/**
+ * Undoes an accidental finalize.
+ *
+ * The round comes back paused rather than active, so reopening never
+ * reopens voting by itself — whoever runs the contest activates it when
+ * they mean to. The server refuses if another round was derived from this
+ * one; that message is surfaced as-is, since it names the round to delete
+ * first and this table cannot see the derivation chain.
+ */
+async function reopenRound(round) {
+  busy.value = true
+  error.value = null
+  notice.value = null
+
+  try {
+    await api.post(`/rounds/${round.id}/reopen`)
+    notice.value = `“${round.name}” is reopened and paused — activate it when ready.`
+    await loadStructure()
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    busy.value = false
+    pendingReopen.value = null
   }
 }
 
@@ -734,6 +764,19 @@ async function createUser() {
             >
               Pause
             </CdxButton>
+            <!-- The way back from an accidental finalize. Only an admin
+                 reaches this screen, which is the point: the organizer's
+                 own round page offers no such button, so the undo does not
+                 sit next to the mistake. -->
+            <CdxButton
+              v-else-if="row.state === 'finalized'"
+              weight="quiet"
+              action="progressive"
+              :disabled="busy"
+              @click="pendingReopen = row"
+            >
+              <CdxIcon :icon="cdxIconUndo" /> Reopen
+            </CdxButton>
             <CdxButton
               action="destructive"
               weight="quiet"
@@ -848,6 +891,32 @@ async function createUser() {
         <CdxTextArea v-model="projectEdit.description" rows="3" />
       </CdxField>
     </template>
+  </CdxDialog>
+
+  <!-- Reopening is a correction to the record, so it confirms and says
+       exactly what it will and will not do. -->
+  <CdxDialog
+    :open="pendingReopen !== null"
+    title="Reopen this round?"
+    :primary-action="{
+      label: 'Reopen round',
+      actionType: 'progressive',
+      disabled: busy,
+    }"
+    :default-action="{ label: 'Cancel' }"
+    @primary="reopenRound(pendingReopen)"
+    @default="pendingReopen = null"
+    @update:open="(open) => { if (!open) pendingReopen = null }"
+  >
+    <p style="margin-top: 0">
+      “{{ pendingReopen?.name }}” was finalized. Reopening returns it to
+      <strong>paused</strong> with every vote intact.
+    </p>
+    <p>
+      Voting does not restart on its own — activate the round when the jury
+      is ready to continue. If results were already published from it, they
+      may change.
+    </p>
   </CdxDialog>
 
   <!-- Deletion cascades, so the dialog names what else goes rather than

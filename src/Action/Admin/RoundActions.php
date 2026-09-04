@@ -462,6 +462,44 @@ class RoundActions
     }
 
     /**
+     * Reopens a round that was finalized by mistake.
+     *
+     * Every other round action here is the organizer's to take. This one is
+     * not: finalizing is what makes results publishable, so undoing it is an
+     * admin correction rather than a normal step in running a contest, and
+     * keeping it off the organizer's lifecycle buttons is what stops the
+     * undo from sitting next to the mistake.
+     */
+    public function reopen(Request $request, Response $response, array $args): Response
+    {
+        $round = $this->find($args['id']);
+
+        $this->access->requireAdmin($this->requireActor($request));
+
+        $previous = $round->getState();
+        $this->population->reopen($round);
+
+        $this->log->record(
+            $this->actor($request),
+            'round.reopen',
+            sprintf(
+                'Reopened round "%s" from %s to %s',
+                $round->getName(),
+                $previous->value,
+                $round->getState()->value,
+            ),
+            'Round',
+            $round->getId(),
+            request: $request,
+        );
+
+        return Json::write($response, [
+            'round' => Presenter::round($round),
+            'statistics' => $this->statistics->roundSummary($round),
+        ]);
+    }
+
+    /**
      * Hands a juror's seat to a different Wikimedia user.
      *
      * Used when someone stops participating mid-round. The votes already

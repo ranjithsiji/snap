@@ -133,6 +133,10 @@ return function (App $app): void {
         $api->group('', function (RouteCollectorProxy $admin) use ($access): void {
             $admin->delete('/campaigns/{id}', [CampaignActions::class, 'delete']);
 
+            // Undoing an accidental finalize. Deliberately here rather than
+            // with the organizer's round routes above — see RoundActions.
+            $admin->post('/rounds/{id}/reopen', [RoundActions::class, 'reopen']);
+
             $admin->get('/admin/overview', [UserActions::class, 'overview']);
             $admin->get('/admin/activity', [UserActions::class, 'activity']);
 
