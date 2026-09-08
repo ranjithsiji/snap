@@ -265,6 +265,25 @@ function download(format) {
   window.location.href = `/api/rounds/${props.id}/export?format=${format}`
 }
 
+// How many placed winners the published gallery lists. Ten is the usual
+// number on a Wiki Loves result page, but campaigns award different
+// numbers, so it is asked for rather than assumed.
+const winnerCount = ref(10)
+
+/**
+ * Downloads the winners gallery as Commons wikitext.
+ *
+ * Captions are filled in from each file's own description on Commons,
+ * which is a live API call — hence a plain download rather than anything
+ * that blocks the page.
+ */
+function downloadGallery() {
+  const limit = Math.max(1, Number(winnerCount.value) || 10)
+
+  window.location.href =
+    `/api/rounds/${props.id}/export?format=gallery&limit=${limit}`
+}
+
 /** Criteria payload with blank fields stripped, as the API treats absent as "no filter". */
 function deriveCriteria() {
   const criteria = {}
@@ -412,6 +431,20 @@ async function submitDerivation() {
 
         <CdxButton @click="download('csv')">Download results</CdxButton>
         <CdxButton @click="download('txt')">Download entries</CdxButton>
+
+        <!-- The published winners page. Only offered once the round is
+             finalized, since a gallery built from a running round would
+             name the wrong winners. -->
+        <template v-if="round.state === 'finalized'">
+          <CdxTextInput
+            v-model="winnerCount"
+            input-type="number"
+            min="1"
+            style="max-width: 5rem"
+            aria-label="Number of winners"
+          />
+          <CdxButton @click="downloadGallery">Winners wikitext</CdxButton>
+        </template>
 
         <!-- Neither of these applies once the round itself is the meeting
              — it is the last step, and the server refuses both anyway. -->

@@ -117,6 +117,91 @@ class CommonsClient
     }
 
     /**
+     * Each file's description, as written on its Commons file page.
+     *
+     * Used to seed the winners gallery's captions. Fetched here rather
+     * than stored at import because a description is prose that gets
+     * corrected and translated on Commons long after judging ends, and the
+     * caption wants whatever it says when the page is published.
+     *
+     * extmetadata returns the description as HTML, since a file page may
+     * hold markup and templates; it is reduced to plain text, because a
+     * gallery caption cannot carry block markup. A file with no description
+     * is simply absent from the result — the caller decides what to do
+     * about a missing one.
+     *
+     * @param list<string> $titles
+     * @return array<string, string> Description by "File:Name" title
+     */
+    public function descriptionsByTitle(array $titles): array
+    {
+        $normalised = [];
+        foreach ($titles as $title) {
+            $title = trim($title);
+            if ($title === '') {
+                continue;
+            }
+            if (!preg_match('/^File:/i', $title)) {
+                $title = 'File:' . $title;
+            }
+            $normalised[$title] = true;
+        }
+
+        $descriptions = [];
+
+        foreach (array_chunk(array_keys($normalised), self::MAX_TITLES_PER_QUERY) as $batch) {
+            $response = $this->request([
+                'action' => 'query',
+                'titles' => implode('|', $batch),
+                'prop' => 'imageinfo',
+                'iiprop' => 'extmetadata',
+                // Only the one field is needed, and extmetadata is bulky.
+                'iiextmetadatafilter' => 'ImageDescription',
+                // Prefer English where a file carries several languages.
+                'iiextmetadatalanguage' => 'en',
+            ]);
+
+            foreach ($response['query']['pages'] ?? [] as $page) {
+                $title = (string) ($page['title'] ?? '');
+                $raw = $page['imageinfo'][0]['extmetadata']['ImageDescription']['value'] ?? null;
+
+                if ($title === '' || !is_string($raw)) {
+                    continue;
+                }
+
+                $text = self::plainText($raw);
+
+                if ($text !== '') {
+                    $descriptions[$title] = $text;
+                }
+            }
+        }
+
+        return $descriptions;
+    }
+
+    /**
+     * Reduces a Commons description to a single line of plain text.
+     *
+     * Descriptions arrive as HTML and often carry a language wrapper, line
+     * breaks, or a trailing category link — none of which belong in a
+     * gallery caption, where the text sits inside a wikitext table cell.
+     */
+    private static function plainText(string $html): string
+    {
+        // <br> and block ends become spaces, or words run together.
+        $text = preg_replace('#<br\s*/?>|</(p|div|li)>#i', ' ', $html) ?? $html;
+        $text = strip_tags($text);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        // A pipe would split the gallery line into a new parameter, and a
+        // newline would end the entry outright.
+        $text = str_replace(['|', "\n", "\r"], [' ', ' ', ' '], $text);
+
+        return trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+    }
+
+    /**
      * Human-readable warnings from the last filesByTitle() call.
      *
      * @return list<string>

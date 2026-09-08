@@ -27,7 +27,9 @@ use JuryTool\Service\StatisticsService;
 use JuryTool\Support\DerivationCriteria;
 use JuryTool\Support\DomainException;
 use JuryTool\Support\Json;
+use JuryTool\Infrastructure\Commons\CommonsClient;
 use JuryTool\Support\Presenter;
+use JuryTool\Support\WikitextGallery;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -46,6 +48,7 @@ class RoundActions
         private readonly MeetingService $meetings,
         private readonly AccessControl $access,
         private readonly ImportService $import,
+        private readonly CommonsClient $commons,
     ) {
     }
 
@@ -629,9 +632,10 @@ class RoundActions
     }
 
     /**
-     * Downloads results as CSV, or the plain entry list as text — the two
-     * export shapes coordinators need for reporting and for feeding the
-     * next stage of a contest.
+     * Downloads results as CSV, the plain entry list as text, or the
+     * winners gallery as Commons wikitext — the export shapes coordinators
+     * need for reporting, for feeding the next stage of a contest, and for
+     * publishing the result.
      */
     public function export(Request $request, Response $response, array $args): Response
     {
@@ -657,6 +661,58 @@ class RoundActions
             return $response
                 ->withHeader('Content-Type', 'text/plain; charset=utf-8')
                 ->withHeader('Content-Disposition', "attachment; filename=\"$slug-entries.txt\"");
+        }
+
+        if ($format === 'gallery') {
+            // The published winners page. Ten by default, the usual number
+            // of placed winners on a Wiki Loves result page, but a campaign
+            // that awards more can ask for them.
+            $limit = max(1, (int) ($request->getQueryParams()['limit'] ?? 10));
+            $winners = array_slice($results, 0, $limit);
+
+            // Captions come from each file's own description on Commons.
+            // Fetched only for the winners, not the whole round, since that
+            // is a live API call and a round can hold thousands of images.
+            // A failure here must not cost the coordinator the gallery: the
+            // structure is the tedious part, and a caption placeholder is
+            // easy to fill in by hand.
+            $captions = [];
+
+            try {
+                $descriptions = $this->commons->descriptionsByTitle(
+                    array_map(static fn (array $r): string => (string) $r['title'], $winners)
+                );
+
+                foreach ($winners as $row) {
+                    $title = (string) $row['title'];
+                    $key = preg_match('/^File:/i', $title) ? $title : 'File:' . $title;
+
+                    if (isset($descriptions[$key])) {
+                        $captions[(int) $row['position']] = $descriptions[$key];
+                    }
+                }
+            } catch (\Throwable $e) {
+                $this->log->record(
+                    $this->actor($request),
+                    'round.gallery',
+                    sprintf(
+                        'Captions could not be fetched for "%s"; the gallery was built without them',
+                        $round->getName(),
+                    ),
+                    'Round',
+                    $round->getId(),
+                    context: ['error' => $e->getMessage()],
+                    request: $request,
+                );
+            }
+
+            $response->getBody()->write(
+                WikitextGallery::render($results, $limit, $captions)
+            );
+
+            return $response
+                ->withHeader('Content-Type', 'text/plain; charset=utf-8')
+                ->withHeader('Content-Disposition', "attachment; filename=\"$slug-winners.txt\"");
         }
 
         $out = fopen('php://temp', 'r+');
