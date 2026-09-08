@@ -96,6 +96,39 @@ const filmstripImages = computed(() => {
 
 const conflicts = computed(() => images.value.filter((i) => i.isConflict))
 
+// Only worth growing the tiles if the source round actually left votes
+// behind — a meeting built from a round with no recorded votes would
+// otherwise get tall empty tiles for nothing.
+const showsJuryVotes = computed(() =>
+  images.value.some((image) => image.juryVotes?.length),
+)
+
+/**
+ * A single juror's score, read the way its round meant it.
+ *
+ * A 1 from a yes/no round means "keep it", not "one point", so showing a
+ * bare number would misread the vote entirely.
+ */
+function formatJuryScore(score, method) {
+  if (method === 'yesno') return score > 0 ? 'Yes' : 'No'
+  if (method === 'rank') return `#${score}`
+
+  return String(score)
+}
+
+/** The summary line under a tile's votes. */
+function juryAverageLabel(image) {
+  const votes = image.juryVotes ?? []
+
+  if (image.juryMethod === 'yesno') {
+    const yes = votes.filter((v) => v.score > 0).length
+
+    return `${yes}/${votes.length} yes`
+  }
+
+  return `avg ${image.juryAverage ?? 0}`
+}
+
 async function load() {
   loading.value = true
 
@@ -462,7 +495,11 @@ function lightboxStep(direction) {
       <!-- Film strip view: the same compact strip used on the per-image
            discuss screen, paged at 25 — a quick way to scan the order and
            jump straight into discussing one image. -->
-      <div v-else class="meeting-filmstrip meeting-filmstrip-standalone">
+      <div
+        v-else
+        class="meeting-filmstrip meeting-filmstrip-standalone"
+        :class="{ 'has-jury-votes': showsJuryVotes }"
+      >
         <div class="filmstrip-pager">
           <CdxButton
             weight="quiet"
@@ -494,6 +531,29 @@ function lightboxStep(direction) {
         >
           <img :src="image.thumbUrl" :alt="image.title" loading="lazy" />
           <span class="filmstrip-position">#{{ image.position }}</span>
+
+          <!-- How the jury scored this in the round the meeting came from.
+               On the tile itself rather than behind a hover, so the panel
+               can compare images by scanning the strip. -->
+          <div v-if="showsJuryVotes" class="filmstrip-votes">
+            <template v-if="image.juryVotes?.length">
+              <div
+                v-for="vote in image.juryVotes"
+                :key="vote.juror"
+                class="filmstrip-vote-row"
+              >
+                <span class="filmstrip-vote-juror">{{ vote.juror }}</span>
+                <span class="filmstrip-vote-score">
+                  {{ formatJuryScore(vote.score, image.juryMethod) }}
+                </span>
+              </div>
+              <div class="filmstrip-vote-summary">
+                <span>{{ juryAverageLabel(image) }}</span>
+                <span v-if="image.proposalCount">{{ image.proposalCount }} proposed</span>
+              </div>
+            </template>
+            <p v-else class="muted" style="margin: 0">No jury votes recorded.</p>
+          </div>
         </button>
       </div>
     </template>

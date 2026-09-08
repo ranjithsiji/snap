@@ -1598,6 +1598,57 @@ body {
   grid-column: 1 / -1;
 }
 
+/* With the jury's votes on the tile, a 7rem thumbnail has no room for the
+   names beside it. Only the standalone grid grows — the discuss screen's
+   sidebar strip stays narrow, since the votes are already spelled out in
+   full beside the image there. */
+.meeting-filmstrip-standalone.has-jury-votes {
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+}
+
+.meeting-filmstrip-standalone.has-jury-votes .filmstrip-item img {
+  height: 8rem;
+}
+
+/* Left-aligned and unpadded, because it sits inside a <button> that
+   centres its content by default. */
+.filmstrip-votes {
+  padding: var(--spacing-25) var(--spacing-35) var(--spacing-35);
+  text-align: start;
+  font-size: 0.8125rem;
+  color: var(--color-subtle);
+}
+
+.filmstrip-vote-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-25);
+  line-height: 1.4;
+}
+
+/* Long Wikimedia usernames must not push the score off the tile. */
+.filmstrip-vote-juror {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filmstrip-vote-score {
+  flex-shrink: 0;
+  font-weight: bold;
+  color: var(--color-base);
+}
+
+.filmstrip-vote-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-25);
+  margin-top: var(--spacing-25);
+  padding-top: var(--spacing-25);
+  border-top: 1px solid var(--border-color-subtle);
+  color: var(--color-base);
+}
+
 .filmstrip-item img {
   display: block;
   width: 100%;

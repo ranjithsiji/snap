@@ -144,6 +144,9 @@ class MeetingService
         )->setParameter('round', $meeting)->getResult();
 
         $commentCounts = $this->commentCountsByImage($meeting);
+        $juryVotes = $this->juryVotesByImage($meeting);
+        $proposalCounts = $this->proposalCountsByImage($meeting);
+        $sourceMethod = $meeting->getDerivedFrom()?->getVotingMethod();
 
         return array_map(
             static fn (ConsensusRank $rank): array => [
@@ -152,7 +155,16 @@ class MeetingService
                 'drift' => $rank->getDrift(),
                 'imageId' => $rank->getImage()->getId(),
                 'title' => $rank->getImage()->getDisplayName(),
-                'thumbUrl' => $rank->getImage()->getThumbUrl(),
+                // Sized for the tile, not the stage. Every meeting view
+                // shows this at thumbnail scale — 9rem in the list, a 14rem
+                // gallery tile, 7rem in the filmstrip — while the stored
+                // thumbnail is whatever COMMONS_THUMB_WIDTH imported, up to
+                // 1280px. A meeting can hold hundreds of images, so serving
+                // the full width made the panel wait on megabytes it never
+                // displayed. 450px still covers the largest tile on a
+                // retina screen.
+                'thumbUrl' => Presenter::resizeThumb($rank->getImage()->getThumbUrl(), 450)
+                    ?? $rank->getImage()->getThumbUrl(),
                 // Sized for the lightbox, not the full original — the same
                 // reasoning as the round gallery's own lightbox: judging a
                 // detail needs resolution, not every byte of the upload.
@@ -165,6 +177,15 @@ class MeetingService
                 'movedBy' => $rank->getMovedBy(),
                 'movedAt' => $rank->getMovedAt()?->format(\DateTimeInterface::ATOM),
                 'commentCount' => $commentCounts[(int) $rank->getImage()->getId()] ?? 0,
+                // How the jury scored this in the round the meeting came
+                // from, juror by juror, so the panel can see the evidence
+                // without leaving the meeting.
+                'juryVotes' => $juryVotes[(int) $rank->getImage()->getId()]['scores'] ?? [],
+                'juryAverage' => $juryVotes[(int) $rank->getImage()->getId()]['average'] ?? null,
+                // What that score means — a yes/no tally reads differently
+                // from a 1-5 rating, and the tile has to label it correctly.
+                'juryMethod' => $sourceMethod?->value,
+                'proposalCount' => $proposalCounts[(int) $rank->getImage()->getId()] ?? 0,
             ],
             $ranks,
         );
@@ -811,6 +832,90 @@ class MeetingService
     }
 
     /** @return array<int, int> image id => comment count */
+    /**
+     * Every juror's vote from the judging round this meeting came out of,
+     * keyed by the meeting's own image id.
+     *
+     * This is the evidence the panel is meeting to discuss, and until now
+     * it appeared nowhere in the meeting itself — the payload carried
+     * consensus positions but not a single score, so a panel member had to
+     * open the source round in another tab to see how the jury actually
+     * voted.
+     *
+     * The join is through CampaignImage rather than RoundImage: the meeting
+     * holds its own RoundImage rows, so the source round's votes hang off
+     * different rows that happen to point at the same campaign image.
+     *
+     * @return array<int, array{scores: list<array{juror: string, score: int}>, average: float}>
+     */
+    private function juryVotesByImage(Round $meeting): array
+    {
+        $source = $meeting->getDerivedFrom();
+
+        if ($source === null) {
+            return [];
+        }
+
+        $rows = $this->em->createQuery(
+            'SELECT mi.id AS meetingImageId, j.username AS juror, v.score AS score
+             FROM ' . RoundImage::class . ' mi
+             JOIN mi.image ci
+             JOIN ' . RoundImage::class . ' si WITH si.image = ci AND si.round = :source
+             JOIN si.votes v
+             JOIN v.juror j
+             WHERE mi.round = :meeting
+             ORDER BY j.username ASC'
+        )
+            ->setParameter('meeting', $meeting)
+            ->setParameter('source', $source)
+            ->getResult();
+
+        $byImage = [];
+
+        foreach ($rows as $row) {
+            $id = (int) $row['meetingImageId'];
+            $byImage[$id]['scores'][] = [
+                'juror' => (string) $row['juror'],
+                'score' => (int) $row['score'],
+            ];
+        }
+
+        foreach ($byImage as $id => $entry) {
+            $scores = array_column($entry['scores'], 'score');
+            $byImage[$id]['average'] = $scores === []
+                ? 0.0
+                : round(array_sum($scores) / count($scores), 2);
+        }
+
+        return $byImage;
+    }
+
+    /**
+     * How many panel members have proposed a position for each image.
+     *
+     * The positions themselves are per-image detail on the meeting image
+     * screen; across a whole filmstrip only the count is useful, as a
+     * signal of which images the panel has actually engaged with.
+     *
+     * @return array<int, int>
+     */
+    private function proposalCountsByImage(Round $meeting): array
+    {
+        $rows = $this->em->createQuery(
+            'SELECT IDENTITY(p.image) AS imageId, COUNT(p.id) AS total
+             FROM ' . MeetingProposal::class . ' p
+             WHERE p.round = :round
+             GROUP BY p.image'
+        )->setParameter('round', $meeting)->getResult();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(int) $row['imageId']] = (int) $row['total'];
+        }
+
+        return $counts;
+    }
+
     private function commentCountsByImage(Round $meeting): array
     {
         $rows = $this->em->createQuery(
