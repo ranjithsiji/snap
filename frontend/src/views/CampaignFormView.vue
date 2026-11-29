@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   CdxButton,
   CdxCheckbox,
@@ -8,6 +8,7 @@ import {
   CdxMessage,
   CdxProgressBar,
   CdxRadio,
+  CdxSelect,
   CdxTextArea,
   CdxTextInput,
 } from '@wikimedia/codex'
@@ -16,10 +17,12 @@ import { api } from '@/api'
 
 const props = defineProps({ id: { type: String, default: null } })
 
+const route = useRoute()
 const router = useRouter()
 const isEdit = computed(() => props.id !== null)
 
 const form = ref({
+  projectId: null,
   name: '',
   year: new Date().getFullYear(),
   description: '',
@@ -35,8 +38,36 @@ const loading = ref(false)
 const error = ref(null)
 const progress = ref(null)
 
+// A campaign is an edition of a project, so a new one needs a project the
+// user leads. Editing never moves a campaign between projects.
+const projects = ref([])
+
+const projectOptions = computed(() =>
+  projects.value.map((p) => ({ value: p.id, label: p.name })),
+)
+
+async function loadProjects() {
+  const data = await api.get('/projects')
+  projects.value = data.projects.filter((p) => p.canManage)
+
+  const wanted = Number(route.query.project)
+  if (projects.value.some((p) => p.id === wanted)) {
+    form.value.projectId = wanted
+  } else if (projects.value.length === 1) {
+    form.value.projectId = projects.value[0].id
+  }
+}
+
 onMounted(async () => {
   if (!isEdit.value) {
+    loading.value = true
+    try {
+      await loadProjects()
+    } catch (e) {
+      error.value = e.message
+    } finally {
+      loading.value = false
+    }
     return
   }
 
@@ -67,13 +98,23 @@ onMounted(async () => {
 
 async function submit() {
   error.value = null
+
+  if (!isEdit.value && !form.value.projectId) {
+    error.value = 'Choose the project this campaign belongs to.'
+    return
+  }
+
   busy.value = true
   progress.value = !isEdit.value && form.value.importNow
     ? 'Importing images from Commons. Large categories can take a few minutes…'
     : null
 
   try {
-    const payload = { ...form.value, year: Number(form.value.year) || null }
+    const { projectId, ...fields } = form.value
+    const payload = { ...fields, year: Number(fields.year) || null }
+    if (!isEdit.value) {
+      payload.projectId = projectId
+    }
 
     const data = isEdit.value
       ? await api.patch(`/campaigns/${props.id}`, payload)
@@ -105,7 +146,22 @@ async function submit() {
 
   <CdxProgressBar v-if="loading" aria-label="Loading campaign" />
 
+  <CdxMessage v-else-if="!isEdit && projects.length === 0" type="warning">
+    You do not lead any project, so you cannot create a campaign. An admin must appoint you
+    as the lead of a project first.
+  </CdxMessage>
+
   <form v-else class="card" style="max-width: 46rem" @submit.prevent="submit">
+    <CdxField v-if="!isEdit">
+      <template #label>Project</template>
+      <template #description>The contest family this campaign is an edition of.</template>
+      <CdxSelect
+        v-model:selected="form.projectId"
+        :menu-items="projectOptions"
+        default-label="Choose a project"
+      />
+    </CdxField>
+
     <CdxField>
       <template #label>Campaign name</template>
       <CdxTextInput v-model="form.name" placeholder="Wiki Loves Earth in India 2026" required />
