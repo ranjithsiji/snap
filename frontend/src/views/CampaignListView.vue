@@ -62,7 +62,7 @@ onMounted(async () => {
       :key="campaign.id"
       class="card"
       style="cursor: pointer"
-      @click="router.push({ name: 'campaign', params: { id: campaign.id } })"
+      @click="router.push({ name: 'campaign', params: { id: campaign.slug } })"
     >
       <div class="row wrap">
         <div>
@@ -80,7 +80,7 @@ onMounted(async () => {
         <CdxInfoChip v-if="campaign.isArchived">Archived</CdxInfoChip>
         <CdxButton
           weight="quiet"
-          @click.stop="router.push({ name: 'campaign', params: { id: campaign.id } })"
+          @click.stop="router.push({ name: 'campaign', params: { id: campaign.slug } })"
         >
           View rounds <CdxIcon :icon="cdxIconNext" />
         </CdxButton>

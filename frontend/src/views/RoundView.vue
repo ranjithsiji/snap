@@ -228,7 +228,7 @@ async function deleteRound() {
 
   try {
     await api.delete(`/rounds/${props.id}`)
-    router.push({ name: 'campaign', params: { id: round.value.campaignId } })
+    router.push({ name: 'campaign', params: { id: round.value.campaignSlug } })
   } catch (e) {
     error.value = e.message
     deleteOpen.value = false
@@ -333,7 +333,7 @@ async function submitDerivation() {
     // The campaign page, not the new round itself: it lists every round in
     // the campaign, which is the useful view right after adding one — the
     // organizer can see it took its place alongside the others.
-    router.push({ name: 'campaign', params: { id: data.round.campaignId } })
+    router.push({ name: 'campaign', params: { id: data.round.campaignSlug } })
   } catch (e) {
     error.value = e.message
   } finally {
@@ -355,7 +355,7 @@ async function submitDerivation() {
              lives there, not here, for a round with no category of its
              own. -->
         <router-link
-          :to="{ name: 'campaign', params: { id: round.campaignId } }"
+          :to="{ name: 'campaign', params: { id: round.campaignSlug } }"
           class="page-breadcrumb"
         >
           {{ round.campaignName }}
@@ -536,14 +536,14 @@ async function submitDerivation() {
 
       <p class="muted import-lede">
         This round has no source of its own, so it draws from
-        <router-link :to="{ name: 'campaign', params: { id: round.campaignId } }">
+        <router-link :to="{ name: 'campaign', params: { id: round.campaignSlug } }">
           {{ round.campaignName }}
         </router-link>
         — whose images have not been fetched from Commons yet. Import them there, and this round
         fills in on its own the next time it is saved.
       </p>
 
-      <CdxButton @click="router.push({ name: 'campaign', params: { id: round.campaignId } })">
+      <CdxButton @click="router.push({ name: 'campaign', params: { id: round.campaignSlug } })">
         Go to {{ round.campaignName }}
       </CdxButton>
     </div>

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   CdxButton,
@@ -24,6 +24,7 @@ const isEdit = computed(() => props.id !== null)
 const form = ref({
   projectId: null,
   name: '',
+  slug: '',
   year: new Date().getFullYear(),
   description: '',
   sourceType: 'category',
@@ -37,6 +38,31 @@ const busy = ref(false)
 const loading = ref(false)
 const error = ref(null)
 const progress = ref(null)
+
+// The URL name follows the campaign name until someone edits it by hand;
+// on an existing campaign it never changes on its own, since that would
+// break links people already shared.
+const slugTouched = ref(false)
+
+function slugify(name) {
+  const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  return /^\d+$/.test(slug) ? `campaign-${slug}` : slug
+}
+
+watch(
+  () => form.value.name,
+  (name) => {
+    if (!isEdit.value && !slugTouched.value) {
+      form.value.slug = slugify(name)
+    }
+  },
+)
+
+const originalSlug = ref('')
+const slugChanged = computed(() => isEdit.value && form.value.slug !== originalSlug.value)
+const urlPreview = computed(
+  () => `${window.location.origin}/campaigns/${form.value.slug || '…'}`,
+)
 
 // A campaign is an edition of a project, so a new one needs a project the
 // user leads. Editing never moves a campaign between projects.
@@ -76,9 +102,12 @@ onMounted(async () => {
   try {
     const data = await api.get(`/campaigns/${props.id}`)
     const campaign = data.campaign
+    originalSlug.value = campaign.slug
+    slugTouched.value = true
 
     form.value = {
       name: campaign.name,
+      slug: campaign.slug,
       year: campaign.year ?? new Date().getFullYear(),
       description: campaign.description ?? '',
       sourceType: campaign.sourceType ?? 'category',
@@ -112,6 +141,8 @@ async function submit() {
   try {
     const { projectId, ...fields } = form.value
     const payload = { ...fields, year: Number(fields.year) || null }
+    // Left empty on creation, the server picks a free one from the name.
+    payload.slug = fields.slug.trim() || undefined
     if (!isEdit.value) {
       payload.projectId = projectId
     }
@@ -120,7 +151,7 @@ async function submit() {
       ? await api.patch(`/campaigns/${props.id}`, payload)
       : await api.post('/campaigns', payload)
 
-    router.push({ name: 'campaign', params: { id: data.campaign.id } })
+    router.push({ name: 'campaign', params: { id: data.campaign.slug } })
   } catch (e) {
     error.value = e.message
   } finally {
@@ -165,6 +196,19 @@ async function submit() {
     <CdxField>
       <template #label>Campaign name</template>
       <CdxTextInput v-model="form.name" placeholder="Wiki Loves Earth in India 2026" required />
+    </CdxField>
+
+    <CdxField :status="slugChanged ? 'warning' : 'default'" :messages="{ warning: 'Changing the URL name breaks links to the old one that people have already shared.' }">
+      <template #label>URL name</template>
+      <template #description>
+        Lowercase letters, digits and hyphens. The campaign's page will be
+        <code>{{ urlPreview }}</code>
+      </template>
+      <CdxTextInput
+        v-model="form.slug"
+        placeholder="wiki-loves-earth-india-2026"
+        @input="slugTouched = true"
+      />
     </CdxField>
 
     <CdxField>

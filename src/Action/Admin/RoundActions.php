@@ -25,6 +25,7 @@ use JuryTool\Service\RoundDerivationService;
 use JuryTool\Service\RoundPopulationService;
 use JuryTool\Service\StatisticsService;
 use JuryTool\Support\DerivationCriteria;
+use JuryTool\Support\CampaignSlug;
 use JuryTool\Support\DomainException;
 use JuryTool\Support\Json;
 use JuryTool\Infrastructure\Commons\CommonsClient;
@@ -313,7 +314,7 @@ class RoundActions
      */
     public function create(Request $request, Response $response, array $args): Response
     {
-        $campaign = $this->em->getRepository(Campaign::class)->find((int) $args['campaignId']);
+        $campaign = CampaignSlug::find($this->em, $args['campaignId']);
 
         if ($campaign === null) {
             throw DomainException::notFound('Campaign');

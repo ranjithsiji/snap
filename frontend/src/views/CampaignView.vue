@@ -63,6 +63,13 @@ async function load() {
   try {
     const data = await api.get(`/campaigns/${props.id}`)
     campaign.value = data.campaign
+
+    // An old /campaigns/12 link still resolves; show the campaign's real
+    // address in the bar so that is the one that gets copied onward.
+    if (props.id !== data.campaign.slug) {
+      router.replace({ name: 'campaign', params: { id: data.campaign.slug } })
+    }
+
     participants.value = data.participants
     canEditCampaign.value = data.canEditCampaign ?? false
 
@@ -84,7 +91,7 @@ async function saveParticipants(role) {
   busy.value = true
 
   try {
-    await api.put(`/campaigns/${props.id}/participants`, {
+    await api.put(`/campaigns/${campaign.value.id}/participants`, {
       role,
       usernames: chips.value[role],
     })
@@ -102,7 +109,7 @@ async function reimport() {
   busy.value = true
 
   try {
-    const data = await api.post(`/campaigns/${props.id}/reimport`)
+    const data = await api.post(`/campaigns/${campaign.value.id}/reimport`)
     campaign.value = data.campaign
     notice.value = `Import finished: ${data.import.added} added, ${data.import.updated} updated.`
   } catch (e) {
@@ -128,7 +135,7 @@ async function reimport() {
       <div class="row">
         <CdxButton
           v-if="canEditCampaign"
-          @click="router.push({ name: 'campaign-edit', params: { id: campaign.id } })"
+          @click="router.push({ name: 'campaign-edit', params: { id: campaign.slug } })"
         >
           <CdxIcon :icon="cdxIconEdit" /> Edit campaign
         </CdxButton>
@@ -138,7 +145,7 @@ async function reimport() {
         <CdxButton
           action="progressive"
           weight="primary"
-          @click="router.push({ name: 'round-new', params: { campaignId: campaign.id } })"
+          @click="router.push({ name: 'round-new', params: { campaignId: campaign.slug } })"
         >
           Add Round
         </CdxButton>

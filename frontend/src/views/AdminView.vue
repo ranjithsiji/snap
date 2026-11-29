@@ -682,7 +682,7 @@ async function createUser() {
         empty-text="No campaigns yet."
       >
         <template #cell-name="{ row }">
-          <a href="#" @click.prevent="router.push({ name: 'campaign', params: { id: row.id } })">
+          <a href="#" @click.prevent="router.push({ name: 'campaign', params: { id: row.slug } })">
             {{ row.name }}
           </a>
         </template>
@@ -694,7 +694,7 @@ async function createUser() {
             <CdxButton
               weight="quiet"
               :disabled="busy"
-              @click="router.push({ name: 'campaign-edit', params: { id: row.id } })"
+              @click="router.push({ name: 'campaign-edit', params: { id: row.slug } })"
             >
               <CdxIcon :icon="cdxIconEdit" /> Edit
             </CdxButton>

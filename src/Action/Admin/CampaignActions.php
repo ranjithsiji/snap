@@ -17,6 +17,7 @@ use JuryTool\Domain\Enum\UserRole;
 use JuryTool\Service\AccessControl;
 use JuryTool\Service\ActivityLogger;
 use JuryTool\Service\ImportService;
+use JuryTool\Support\CampaignSlug;
 use JuryTool\Support\DomainException;
 use JuryTool\Support\Json;
 use JuryTool\Support\Presenter;
@@ -235,10 +236,18 @@ class CampaignActions
         $this->access->requireLead($actor, $project);
 
         $name = Json::requireString($body, 'name');
-        $slug = Json::optionalString($body, 'slug') ?? $this->slugify($name);
+        $slug = Json::optionalString($body, 'slug');
 
-        if ($this->em->getRepository(Campaign::class)->findOneBy(['slug' => $slug]) !== null) {
-            throw DomainException::badRequest("A campaign with the slug '$slug' already exists.");
+        if ($slug === null) {
+            // Nobody chose one, so pick a free one rather than refuse a
+            // second "Wiki Loves Earth 2026" in another project.
+            $slug = CampaignSlug::unique($this->em, $name);
+        } else {
+            $slug = CampaignSlug::validate($slug);
+
+            if (CampaignSlug::isTaken($this->em, $slug)) {
+                throw DomainException::badRequest("Another campaign already uses the URL name '$slug'.");
+            }
         }
 
         $campaign = new Campaign($project, $name, $slug);
@@ -284,6 +293,16 @@ class CampaignActions
 
         if (($name = Json::optionalString($body, 'name')) !== null) {
             $campaign->setName($name);
+        }
+
+        if (($slug = Json::optionalString($body, 'slug')) !== null) {
+            $slug = CampaignSlug::validate($slug);
+
+            if (CampaignSlug::isTaken($this->em, $slug, $campaign)) {
+                throw DomainException::badRequest("Another campaign already uses the URL name '$slug'.");
+            }
+
+            $campaign->setSlug($slug);
         }
 
         $this->applySettings($campaign, $body);
@@ -471,7 +490,7 @@ class CampaignActions
 
     private function find(string|int $id): Campaign
     {
-        $campaign = $this->em->getRepository(Campaign::class)->find((int) $id);
+        $campaign = CampaignSlug::find($this->em, $id);
 
         if ($campaign === null) {
             throw DomainException::notFound('Campaign');
@@ -480,11 +499,4 @@ class CampaignActions
         return $campaign;
     }
 
-    private function slugify(string $name): string
-    {
-        $slug = strtolower(trim($name));
-        $slug = preg_replace('/[^a-z0-9]+/', '-', $slug) ?? $slug;
-
-        return trim($slug, '-') ?: 'campaign';
-    }
 }

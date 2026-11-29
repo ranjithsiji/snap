@@ -101,7 +101,7 @@ async function createCampaign() {
     })
 
     campaignOpen.value = false
-    router.push({ name: 'campaign', params: { id: data.campaign.id } })
+    router.push({ name: 'campaign', params: { id: data.campaign.slug } })
   } catch (e) {
     error.value = e.message
   } finally {
@@ -193,7 +193,7 @@ async function createCampaign() {
           :key="c.id"
           class="card"
           style="cursor: pointer"
-          @click="router.push({ name: 'campaign', params: { id: c.id } })"
+          @click="router.push({ name: 'campaign', params: { id: c.slug } })"
         >
           <div class="row wrap">
             <div>
@@ -208,7 +208,7 @@ async function createCampaign() {
             <CdxInfoChip v-if="!c.importedAt" status="warning">not imported</CdxInfoChip>
             <CdxButton
               weight="quiet"
-              @click.stop="router.push({ name: 'campaign', params: { id: c.id } })"
+              @click.stop="router.push({ name: 'campaign', params: { id: c.slug } })"
             >
               View rounds <CdxIcon :icon="cdxIconNext" />
             </CdxButton>
