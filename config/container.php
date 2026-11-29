@@ -186,6 +186,7 @@ return [
         $c->get(EntityManagerInterface::class),
         $c->get(StatisticsService::class),
         $c->get(LoggerInterface::class),
+        $c->get(AccessControl::class),
     ),
 
     RoundDerivationService::class => static fn (ContainerInterface $c) => new RoundDerivationService(

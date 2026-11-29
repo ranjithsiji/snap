@@ -15,7 +15,6 @@ use JuryTool\Domain\Entity\RoundImage;
 use JuryTool\Domain\Entity\RoundJuror;
 use JuryTool\Domain\Entity\User;
 use JuryTool\Domain\Enum\RoundState;
-use JuryTool\Domain\Enum\UserRole;
 use JuryTool\Domain\Enum\VotingMethod;
 use JuryTool\Support\DomainException;
 use JuryTool\Support\Presenter;
@@ -36,6 +35,7 @@ class MeetingService
         private readonly EntityManagerInterface $em,
         private readonly StatisticsService $statistics,
         private readonly LoggerInterface $logger,
+        private readonly AccessControl $access,
     ) {
     }
 
@@ -369,7 +369,7 @@ class MeetingService
     public function finalize(Round $meeting, User $user): void
     {
         $this->assertMeeting($meeting);
-        $this->assertOrganizer($user);
+        $this->assertOrganizer($meeting, $user);
 
         if ($meeting->getState()->isFinal()) {
             throw new DomainException('This meeting is already finalized.');
@@ -388,7 +388,7 @@ class MeetingService
     public function reopen(Round $meeting, User $user): void
     {
         $this->assertMeeting($meeting);
-        $this->assertOrganizer($user);
+        $this->assertOrganizer($meeting, $user);
 
         if (!$meeting->getState()->isFinal()) {
             throw new DomainException('This meeting is not finalized.');
@@ -405,10 +405,24 @@ class MeetingService
         ]);
     }
 
+    /**
+     * Whether this user runs the meeting's campaign, and so may finalize or
+     * reopen it.
+     *
+     * Scoped to the campaign rather than read off the global role: holding
+     * an organizer role on one contest let a user finalize, reopen and
+     * rewrite the ranking of every other contest's jury meeting.
+     */
+    public function canRun(Round $meeting, User $user): bool
+    {
+        return $this->access->isAdmin($user)
+            || $this->access->organizes($user, $meeting->getCampaign());
+    }
+
     /** Whether this user may take part in the meeting. */
     public function canParticipate(Round $meeting, User $user): bool
     {
-        if ($user->hasRole(UserRole::Organizer)) {
+        if ($this->canRun($meeting, $user)) {
             return true;
         }
 
@@ -976,11 +990,11 @@ class MeetingService
         }
     }
 
-    private function assertOrganizer(User $user): void
+    private function assertOrganizer(Round $meeting, User $user): void
     {
-        if (!$user->hasRole(UserRole::Organizer)) {
+        if (!$this->canRun($meeting, $user)) {
             throw DomainException::forbidden(
-                'Only an organizer can finalize or reopen a jury meeting.'
+                "Only an organizer of this meeting's campaign can finalize or reopen it."
             );
         }
     }

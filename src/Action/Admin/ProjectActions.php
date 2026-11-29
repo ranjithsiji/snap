@@ -64,6 +64,12 @@ class ProjectActions
         $user = $this->user($request);
         $project = $this->find($args['id']);
 
+        // The same scope as the list: without it anyone signed in could read
+        // any project's campaigns and leads by walking the ids.
+        if (!$this->access->isAdmin($user) && !in_array($project, $this->visibleProjects($user), true)) {
+            throw DomainException::notFound('Project');
+        }
+
         return Json::write($response, [
             'project' => Presenter::project($project, withCampaigns: true),
             'leads' => $this->leadDetails($project),
@@ -282,6 +288,12 @@ class ProjectActions
         foreach ($this->access->assignmentsFor($user) as $assignment) {
             if ($assignment->getProject() !== null) {
                 $ids[] = (int) $assignment->getProject()->getId();
+            }
+
+            // An organizer is appointed to a campaign, not its project, but
+            // still runs work inside that project and should see it listed.
+            if ($assignment->getCampaign() !== null) {
+                $ids[] = (int) $assignment->getCampaign()->getProject()->getId();
             }
         }
 

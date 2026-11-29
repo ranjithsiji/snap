@@ -854,6 +854,18 @@ class RoundActions
     }
 
     /** @param array<string, mixed> $body */
+    /** Whether any juror has voted in the round yet. A new round has none. */
+    private function hasVotes(Round $round): bool
+    {
+        if ($round->getId() === null) {
+            return false;
+        }
+
+        return (int) $this->em->createQuery(
+            'SELECT COUNT(v.id) FROM ' . Vote::class . ' v JOIN v.image ri WHERE ri.round = :round'
+        )->setParameter('round', $round)->getSingleScalarResult() > 0;
+    }
+
     private function applySettings(Round $round, array $body): void
     {
         // Each round gathers its own Commons category — a campaign such as
@@ -910,6 +922,13 @@ class RoundActions
                 );
             }
 
+            if ($method !== $round->getVotingMethod() && $this->hasVotes($round)) {
+                throw DomainException::badRequest(
+                    'Votes have already been cast in this round, so its voting method can no longer '
+                    . 'be changed: the scores already recorded would be read on a different scale.'
+                );
+            }
+
             $round->setVotingMethod($method);
         }
 
@@ -918,6 +937,19 @@ class RoundActions
 
             if ($max < 2 || $max > 10) {
                 throw DomainException::badRequest('Maximum rating must be between 2 and 10.');
+            }
+
+            // Only a rating round reads maxRating, so only there would a
+            // change rescale the stars already given.
+            if (
+                $max !== $round->getMaxRating()
+                && $round->getVotingMethod() === VotingMethod::Rating
+                && $this->hasVotes($round)
+            ) {
+                throw DomainException::badRequest(
+                    'Votes have already been cast in this round, so its rating scale can no longer '
+                    . 'be changed.'
+                );
             }
 
             $round->setMaxRating($max);

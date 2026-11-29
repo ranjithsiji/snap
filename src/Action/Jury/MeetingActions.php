@@ -50,7 +50,7 @@ class MeetingActions
             'revision' => $this->meetings->revision($meeting),
             'discussion' => $this->meetings->comments($meeting, 'general'),
             'isFinalized' => $meeting->getState()->isFinal(),
-            'canFinalize' => $user->hasRole(\JuryTool\Domain\Enum\UserRole::Organizer),
+            'canFinalize' => $this->meetings->canRun($meeting, $user),
         ]);
     }
 
