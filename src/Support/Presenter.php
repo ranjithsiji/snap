@@ -103,6 +103,9 @@ final class Presenter
             'campaignId' => $round->getCampaign()->getId(),
             'campaignName' => $round->getCampaign()->getName(),
             'campaignSlug' => $round->getCampaign()->getSlug(),
+            // Lets a list put a round of an archived campaign with the
+            // archive rather than with the work still going on.
+            'campaignArchived' => $round->getCampaign()->isArchived(),
             // Lets a round with no category of its own tell whether the
             // pool it falls back to is actually there yet — the campaign
             // page is where importing it happens, not this one.

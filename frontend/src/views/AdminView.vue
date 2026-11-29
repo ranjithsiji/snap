@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { cdxIconAdd, cdxIconEdit, cdxIconTrash, cdxIconUndo } from '@wikimedia/codex-icons'
+import { cdxIconAdd, cdxIconEdit, cdxIconRestore, cdxIconTrash, cdxIconUndo } from '@wikimedia/codex-icons'
 import {
   CdxButton,
   CdxIcon,
@@ -83,6 +83,14 @@ const projects = ref([])
 const campaigns = ref([])
 const rounds = ref([])
 
+// The Campaigns and Rounds tabs are for what is being run now; anything
+// archived is set aside in the Archived tab, rounds following their
+// campaign.
+const activeCampaigns = computed(() => campaigns.value.filter((c) => !c.isArchived))
+const archivedCampaigns = computed(() => campaigns.value.filter((c) => c.isArchived))
+const activeRounds = computed(() => rounds.value.filter((r) => !r.campaignArchived))
+const archivedRounds = computed(() => rounds.value.filter((r) => r.campaignArchived))
+
 // Column declarations. The table needs to know a key to sort and search
 // on; how a cell looks is still up to a #cell-<key> slot.
 const projectColumns = [
@@ -98,6 +106,19 @@ const campaignColumns = [
   { key: 'imageCount', label: 'Images' },
   { key: 'actions', label: '', sortable: false, align: 'end' },
 ]
+
+// Short and fixed-width, so the times line up down the log: "29 Nov 2026, 22:44".
+const logTimeFormat = new Intl.DateTimeFormat(undefined, {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+function formatLogTime(iso) {
+  return logTimeFormat.format(new Date(iso))
+}
 
 // The activity log is a feed rather than a table, so it keeps a plain
 // search of its own.
@@ -147,6 +168,7 @@ async function loadStructure() {
       return (data.campaign.rounds ?? []).map((round) => ({
         ...round,
         campaignName: campaign.name,
+        campaignArchived: campaign.isArchived,
       }))
     }),
   )
@@ -208,6 +230,25 @@ async function setCampaignClosed(campaign, closed) {
     notice.value = `${closed ? 'Closed' : 'Reopened'} “${campaign.name}”.`
     await loadStructure()
   } catch (e) {
+    error.value = e.message
+  } finally {
+    busy.value = false
+  }
+}
+
+async function setCampaignArchived(campaign, archived) {
+  busy.value = true
+  error.value = null
+  notice.value = null
+
+  try {
+    await api.patch(`/campaigns/${campaign.id}`, { isArchived: archived })
+    notice.value = archived
+      ? `Archived “${campaign.name}”. It and its rounds are now in the Archived tab.`
+      : `Restored “${campaign.name}”.`
+    await loadStructure()
+  } catch (e) {
+    // Carries the server's reason: a round still taking votes.
     error.value = e.message
   } finally {
     busy.value = false
@@ -470,8 +511,9 @@ async function createUser() {
       <CdxTab name="overview" label="Overview" />
       <CdxTab name="users" :label="`Users (${users.length})`" />
       <CdxTab name="projects" :label="`Projects (${projects.length})`" />
-      <CdxTab name="campaigns" :label="`Campaigns (${campaigns.length})`" />
-      <CdxTab name="rounds" :label="`Rounds (${rounds.length})`" />
+      <CdxTab name="campaigns" :label="`Campaigns (${activeCampaigns.length})`" />
+      <CdxTab name="rounds" :label="`Rounds (${activeRounds.length})`" />
+      <CdxTab name="archived" :label="`Archived (${archivedCampaigns.length})`" />
       <CdxTab name="activity" :label="`Activity (${activityTotal})`" />
     </CdxTabs>
 
@@ -677,7 +719,7 @@ async function createUser() {
     <template v-else-if="tab === 'campaigns'">
       <DataTable
         :columns="campaignColumns"
-        :rows="campaigns"
+        :rows="activeCampaigns"
         search-placeholder="Search campaigns…"
         empty-text="No campaigns yet."
       >
@@ -704,6 +746,9 @@ async function createUser() {
             <CdxButton weight="quiet" :disabled="busy" @click="setCampaignClosed(row, !row.isClosed)">
               {{ row.isClosed ? 'Reopen' : 'Close' }}
             </CdxButton>
+            <CdxButton weight="quiet" :disabled="busy" @click="setCampaignArchived(row, true)">
+              Archive
+            </CdxButton>
             <CdxButton
               action="destructive"
               weight="quiet"
@@ -721,7 +766,7 @@ async function createUser() {
     <template v-else-if="tab === 'rounds'">
       <DataTable
         :columns="roundColumns"
-        :rows="rounds"
+        :rows="activeRounds"
         search-placeholder="Search rounds…"
         empty-text="No rounds yet."
       >
@@ -790,6 +835,59 @@ async function createUser() {
       </DataTable>
     </template>
 
+    <!-- Archived: finished campaigns and their rounds, kept out of the
+         working tabs. Restoring brings both back. -->
+    <template v-else-if="tab === 'archived'">
+      <h2 class="section-title">Archived campaigns</h2>
+      <DataTable
+        :columns="campaignColumns"
+        :rows="archivedCampaigns"
+        search-placeholder="Search archived campaigns…"
+        empty-text="No archived campaigns. Archive a finished campaign from the Campaigns tab."
+      >
+        <template #cell-name="{ row }">
+          <a href="#" @click.prevent="router.push({ name: 'campaign', params: { id: row.slug } })">
+            {{ row.name }}
+          </a>
+        </template>
+        <template #cell-imageCount="{ row }">
+          {{ formatNumber(row.imageCount ?? 0) }}
+        </template>
+        <template #cell-actions="{ row }">
+          <div class="row" style="gap: 0.25rem; justify-content: flex-end">
+            <CdxButton weight="quiet" :disabled="busy" @click="setCampaignArchived(row, false)">
+              <CdxIcon :icon="cdxIconRestore" /> Restore
+            </CdxButton>
+            <CdxButton
+              action="destructive"
+              weight="quiet"
+              :disabled="busy"
+              @click="pendingDelete = { kind: 'campaign', item: row }"
+            >
+              <CdxIcon :icon="cdxIconTrash" /> Delete
+            </CdxButton>
+          </div>
+        </template>
+      </DataTable>
+
+      <h2 class="section-title" style="margin-top: 1.5rem">Rounds in archived campaigns</h2>
+      <DataTable
+        :columns="roundColumns.filter((c) => c.key !== 'actions')"
+        :rows="archivedRounds"
+        search-placeholder="Search archived rounds…"
+        empty-text="No rounds in archived campaigns."
+      >
+        <template #cell-name="{ row }">
+          <a href="#" @click.prevent="router.push({ name: 'round', params: { id: row.id } })">
+            {{ row.name }}
+          </a>
+        </template>
+        <template #cell-state="{ row }">
+          <CdxInfoChip status="notice">{{ row.state }}</CdxInfoChip>
+        </template>
+      </DataTable>
+    </template>
+
     <!-- Activity log -->
     <template v-else>
       <div class="row" style="margin-bottom: 1rem">
@@ -819,17 +917,20 @@ async function createUser() {
       </div>
 
       <div v-else class="card feed">
+        <!-- One line per entry: when, who, what, and the action code at
+             the end for filtering by eye. A summary too long for the line
+             is cut short and shown in full on hover. -->
         <div v-for="entry in filteredActivity" :key="entry.id" class="feed-row">
-          <div class="feed-main">
-            <span class="feed-actor">{{ entry.actor }}</span>
-            {{ entry.summary }}
-          </div>
-          <div class="feed-meta">
-            <span :title="entry.ipAddress ? `from ${entry.ipAddress}` : ''">
-              {{ new Date(entry.createdAt).toLocaleString() }}
-            </span>
-            <code class="action-code">{{ entry.action }}</code>
-          </div>
+          <time
+            class="feed-time"
+            :datetime="entry.createdAt"
+            :title="[new Date(entry.createdAt).toLocaleString(), entry.ipAddress && `from ${entry.ipAddress}`].filter(Boolean).join(' · ')"
+          >
+            {{ formatLogTime(entry.createdAt) }}
+          </time>
+          <span class="feed-actor" :title="entry.actor">{{ entry.actor }}</span>
+          <span class="feed-summary" :title="entry.summary">{{ entry.summary }}</span>
+          <code class="action-code">{{ entry.action }}</code>
         </div>
       </div>
     </template>

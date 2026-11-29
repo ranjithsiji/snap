@@ -8,6 +8,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use JuryTool\Domain\Entity\Campaign;
 use JuryTool\Domain\Entity\CampaignParticipant;
 use JuryTool\Domain\Enum\ParticipantRole;
+use JuryTool\Domain\Enum\RoundState;
 use JuryTool\Domain\Enum\SourceType;
 use JuryTool\Middleware\AuthenticationMiddleware;
 use JuryTool\Domain\Entity\User;
@@ -306,9 +307,52 @@ class CampaignActions
         }
 
         $this->applySettings($campaign, $body);
+
+        if (array_key_exists('isArchived', $body)) {
+            $this->setArchived($request, $campaign, Json::bool($body, 'isArchived'));
+        }
+
         $this->em->flush();
 
         return Json::write($response, ['campaign' => Presenter::campaign($campaign)]);
+    }
+
+    /**
+     * Archiving moves a finished campaign, and its rounds, out of the
+     * lists people work from — the dashboard, the campaign list, a juror's
+     * home page — without deleting anything. It can be undone.
+     *
+     * Refused while a round is still taking votes: archiving would pull
+     * that round off its jurors' home pages mid-judging.
+     */
+    private function setArchived(Request $request, Campaign $campaign, bool $archived): void
+    {
+        if ($archived === $campaign->isArchived()) {
+            return;
+        }
+
+        if ($archived) {
+            foreach ($campaign->getRounds() as $round) {
+                if ($round->getState() === RoundState::Active) {
+                    throw DomainException::badRequest(sprintf(
+                        'Round "%s" is still taking votes. Pause or finalize it before archiving the campaign.',
+                        $round->getName(),
+                    ));
+                }
+            }
+        }
+
+        $campaign->setArchived($archived);
+
+        $this->log->record(
+            $this->actor($request),
+            $archived ? 'campaign.archive' : 'campaign.unarchive',
+            sprintf('%s campaign "%s"', $archived ? 'Archived' : 'Restored', $campaign->getName()),
+            'Campaign',
+            $campaign->getId(),
+            null,
+            $request,
+        );
     }
 
     /** Re-runs the import to pick up files added to the source since. */
@@ -443,10 +487,6 @@ class CampaignActions
 
         if (array_key_exists('isClosed', $body)) {
             $campaign->setClosed(Json::bool($body, 'isClosed'));
-        }
-
-        if (array_key_exists('isArchived', $body)) {
-            $campaign->setArchived(Json::bool($body, 'isArchived'));
         }
 
         if (array_key_exists('sourceType', $body)) {

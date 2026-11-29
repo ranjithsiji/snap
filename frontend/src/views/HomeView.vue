@@ -1,7 +1,15 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { CdxButton, CdxIcon, CdxInfoChip, CdxMessage, CdxProgressBar } from '@wikimedia/codex'
+import {
+  CdxButton,
+  CdxIcon,
+  CdxInfoChip,
+  CdxMessage,
+  CdxProgressBar,
+  CdxTab,
+  CdxTabs,
+} from '@wikimedia/codex'
 import {
   cdxIconCheckAll,
   cdxIconSortVertical,
@@ -26,19 +34,30 @@ const votingMethodBadges = {
 
 const rounds = ref([])
 
+// The home page is for the judging still to do. A round is archived once
+// it is finalized — its votes are frozen — or its whole campaign has been
+// archived; those move to their own tab instead of crowding out the
+// rounds that are still running.
+const isArchived = (round) => round.state === 'finalized' || round.campaignArchived
+const activeRounds = computed(() => rounds.value.filter((r) => !isArchived(r)))
+const archivedRounds = computed(() => rounds.value.filter(isArchived))
+
+const tab = ref('active')
+const shown = computed(() => (tab.value === 'archived' ? archivedRounds.value : activeRounds.value))
+
 /** What is actually waiting, so the greeting says something useful. */
 const waiting = computed(() => {
-  if (rounds.value.length === 0) {
+  if (activeRounds.value.length === 0) {
     return 'Rounds you have been invited to judge'
   }
 
-  const left = rounds.value.reduce((sum, r) => sum + (r.myProgress?.remaining ?? 0), 0)
+  const left = activeRounds.value.reduce((sum, r) => sum + (r.myProgress?.remaining ?? 0), 0)
 
   if (left === 0) {
     return 'You are up to date on every round.'
   }
 
-  const open = rounds.value.filter((r) => r.acceptsVotes).length
+  const open = activeRounds.value.filter((r) => r.acceptsVotes).length
 
   return `${formatNumber(left)} image${left === 1 ? '' : 's'} waiting across ` +
     `${open} open round${open === 1 ? '' : 's'}.`
@@ -74,7 +93,18 @@ onMounted(async () => {
   <CdxMessage v-if="error" type="error">{{ error }}</CdxMessage>
   <CdxProgressBar v-if="loading" aria-label="Loading rounds" />
 
-  <div v-else-if="rounds.length === 0" class="card empty">
+  <CdxTabs v-if="!loading && rounds.length" v-model:active="tab" framed class="home-tabs">
+    <CdxTab name="active" :label="`Active rounds (${activeRounds.length})`" />
+    <CdxTab name="archived" :label="`Archived (${archivedRounds.length})`" />
+  </CdxTabs>
+
+  <template v-if="loading" />
+
+  <div v-else-if="tab === 'archived' && shown.length === 0" class="card empty">
+    <p>No archived rounds yet. Rounds move here once they are finalized.</p>
+  </div>
+
+  <div v-else-if="shown.length === 0" class="card empty">
     <p>You are not currently a juror in any active round.</p>
     <CdxButton
       v-if="session.isOrganizer"
@@ -89,7 +119,7 @@ onMounted(async () => {
   <!-- Cards rather than rows: each carries its own progress, and a juror
        scanning this page is choosing which round to work on. -->
   <div v-else class="round-cards">
-    <div v-for="round in rounds" :key="round.id" class="card round-card">
+    <div v-for="round in shown" :key="round.id" class="card round-card">
       <div class="row wrap round-card-head">
         <CdxInfoChip :status="round.state === 'active' ? 'success' : 'notice'">
           {{ round.state }}
@@ -152,8 +182,14 @@ onMounted(async () => {
               : round.myProgress?.voted ? 'Continue judging' : 'Start judging'
           }}
         </CdxButton>
-        <span v-else class="muted">Not open for voting</span>
+        <span v-else class="muted">{{ isArchived(round) ? 'Judging closed' : 'Not open for voting' }}</span>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.home-tabs {
+  margin-bottom: var(--spacing-100);
+}
+</style>

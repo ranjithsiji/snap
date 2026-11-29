@@ -103,6 +103,25 @@ async function saveParticipants(role) {
   }
 }
 
+async function setArchived(archived) {
+  error.value = null
+  notice.value = null
+  busy.value = true
+
+  try {
+    const data = await api.patch(`/campaigns/${campaign.value.id}`, { isArchived: archived })
+    campaign.value = { ...campaign.value, ...data.campaign }
+    notice.value = archived
+      ? 'Campaign archived. It and its rounds are now listed under Archived, and its rounds no longer show on jurors’ home pages.'
+      : 'Campaign restored to the active lists.'
+  } catch (e) {
+    // Carries the server's reason: a round still taking votes.
+    error.value = e.message
+  } finally {
+    busy.value = false
+  }
+}
+
 async function reimport() {
   error.value = null
   notice.value = null
@@ -139,6 +158,9 @@ async function reimport() {
         >
           <CdxIcon :icon="cdxIconEdit" /> Edit campaign
         </CdxButton>
+        <CdxButton v-if="canEditCampaign" :disabled="busy" @click="setArchived(!campaign.isArchived)">
+          {{ campaign.isArchived ? 'Restore from archive' : 'Archive' }}
+        </CdxButton>
         <CdxButton :disabled="busy" @click="reimport">
           {{ busy ? 'Importing…' : 'Re-import from source' }}
         </CdxButton>
@@ -154,6 +176,9 @@ async function reimport() {
 
     <CdxMessage v-if="error" type="error">{{ error }}</CdxMessage>
     <CdxMessage v-if="notice" type="success">{{ notice }}</CdxMessage>
+    <CdxMessage v-if="campaign.isArchived && !notice" type="notice">
+      This campaign is archived. It and its rounds are kept out of the active lists.
+    </CdxMessage>
     <!-- Not a warning: a round names its own Commons category and imports
          from it, so nothing here has to be imported first. The campaign
          pool is only the fallback for a round left without a category. -->

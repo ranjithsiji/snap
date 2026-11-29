@@ -206,6 +206,7 @@ async function createCampaign() {
             <span class="spacer"></span>
             <CdxInfoChip v-if="c.year">{{ c.year }}</CdxInfoChip>
             <CdxInfoChip v-if="!c.importedAt" status="warning">not imported</CdxInfoChip>
+            <CdxInfoChip v-if="c.isArchived">archived</CdxInfoChip>
             <CdxButton
               weight="quiet"
               @click.stop="router.push({ name: 'campaign', params: { id: c.slug } })"

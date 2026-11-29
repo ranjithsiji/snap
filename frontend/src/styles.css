@@ -1909,43 +1909,84 @@ body {
   border-radius: var(--border-radius-base);
 }
 
-/* The activity log reads as a feed: what happened first, and the
-   timestamp and action code beneath it as supporting detail. Five equal
-   columns gave an IP address the same weight as the event itself. */
+/* The activity log: one line per entry, in columns that line up down the
+   page — when, who, what happened, and the action code. The summary takes
+   the room left over and is cut short rather than wrapping; the full text
+   is on hover. The IP address stays on the time's tooltip, since it
+   rarely matters and should not take a column of its own. */
 .feed {
   padding: 0;
 }
 
 .feed-row {
-  padding: var(--spacing-75) var(--spacing-100);
+  display: grid;
+  grid-template-columns: 10.5rem minmax(6rem, 11rem) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--spacing-100);
+  padding: var(--spacing-50) var(--spacing-100);
   border-bottom: var(--border-subtle);
+  font-size: var(--font-size-small);
+  line-height: 1.4;
 }
 
 .feed-row:last-child {
   border-bottom: 0;
 }
 
-.feed-main {
-  font-size: var(--font-size-small);
+.feed-row:hover {
+  background-color: var(--background-color-interactive-subtle);
+}
+
+.feed-time {
+  color: var(--color-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .feed-actor {
   font-weight: var(--font-weight-bold);
 }
 
-.feed-actor::after {
-  content: ' — ';
-  font-weight: var(--font-weight-normal);
+.feed-actor,
+.feed-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-row .action-code {
+  justify-self: end;
+  white-space: nowrap;
   color: var(--color-subtle);
 }
 
-.feed-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-50);
-  margin-top: var(--spacing-25);
-  font-size: var(--font-size-x-small);
-  color: var(--color-subtle);
+/* On a phone the four columns do not fit: time and code share the first
+   line, who-did-what the second, and the summary may wrap. */
+@media (max-width: 640px) {
+  .feed-row {
+    grid-template-columns: 1fr auto;
+    row-gap: var(--spacing-25);
+  }
+
+  .feed-time {
+    grid-row: 1;
+  }
+
+  .feed-row .action-code {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .feed-actor {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .feed-summary {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
 }
 
 .revealed-password {
@@ -1994,4 +2035,87 @@ body {
 
 .role-grant-list li:last-child {
   border-bottom: none;
+}
+
+/* --- Tables ------------------------------------------------------------ */
+
+/* Every admin table — the DataTable lists, users, results — sits in a
+   .card.table-scroll. The card's padding would inset the rows, so the
+   table runs edge to edge instead and the card only frames it. */
+.card.table-scroll {
+  padding: 0;
+}
+
+.table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-small, 0.875rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.table-scroll th,
+.table-scroll td {
+  padding: 0.5rem 0.875rem;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.table-scroll thead th {
+  background-color: var(--background-color-neutral-subtle);
+  border-bottom: 1px solid var(--border-color-base);
+  color: var(--color-subtle);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table-scroll tbody td {
+  border-bottom: 1px solid var(--border-color-subtle);
+}
+
+.table-scroll tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table-scroll tbody tr:hover td {
+  background-color: var(--background-color-interactive-subtle, #f8f9fa);
+}
+
+/* Names in the first column are the way into a record: link-coloured
+   and weighted, but not underlined on every row of the table. */
+.table-scroll td a {
+  color: var(--color-link);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.table-scroll td a:hover {
+  text-decoration: underline;
+}
+
+/* Row actions: compact, kept on one line, and pushed to the end so
+   they line up down the table whichever buttons a row happens to have. */
+.table-scroll td .row {
+  flex-wrap: nowrap;
+}
+
+.table-scroll td.align-end,
+.table-scroll th.align-end {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.table-scroll td .cdx-button {
+  min-height: 1.75rem;
+  padding-inline: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.table-scroll td .cdx-button .cdx-icon {
+  min-width: 0.875rem;
+  min-height: 0.875rem;
+  width: 0.875rem;
+  height: 0.875rem;
 }
