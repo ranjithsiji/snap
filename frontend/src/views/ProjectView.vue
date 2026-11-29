@@ -191,9 +191,11 @@ async function createCampaign() {
         <div
           v-for="c in project.campaigns"
           :key="c.id"
-          class="card"
-          style="cursor: pointer"
+          class="card card-link"
+          tabindex="0"
+          role="link"
           @click="router.push({ name: 'campaign', params: { id: c.slug } })"
+          @keydown.enter.self="router.push({ name: 'campaign', params: { id: c.slug } })"
         >
           <div class="row wrap">
             <div>

@@ -120,6 +120,19 @@ function formatLogTime(iso) {
   return logTimeFormat.format(new Date(iso))
 }
 
+// The overview card is narrower than the log, so it drops the year: what
+// it shows is the last few things that happened.
+const shortTimeFormat = new Intl.DateTimeFormat(undefined, {
+  day: '2-digit',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+function formatShortTime(iso) {
+  return shortTimeFormat.format(new Date(iso))
+}
+
 // The activity log is a feed rather than a table, so it keeps a plain
 // search of its own.
 const activitySearch = ref('')
@@ -536,7 +549,7 @@ async function createUser() {
         </div>
       </div>
 
-      <div class="grid-2" style="margin-top: 1.5rem">
+      <div class="grid-2 overview-split" style="margin-top: 1.5rem">
         <div class="card">
           <h2 class="section-title">Users by role</h2>
           <dl class="stat-list">
@@ -548,10 +561,23 @@ async function createUser() {
         </div>
 
         <div class="card">
-          <h2 class="section-title">Recent activity</h2>
-          <div v-for="entry in overview.recentActivity" :key="entry.id" class="activity-row">
-            <strong>{{ entry.actor }}</strong>
-            <span>{{ entry.summary }}</span>
+          <div class="row" style="margin-bottom: var(--spacing-50)">
+            <h2 class="section-title" style="margin: 0">Recent activity</h2>
+            <span class="spacer"></span>
+            <CdxButton weight="quiet" @click="tab = 'activity'">View all</CdxButton>
+          </div>
+          <!-- The same one-line rows as the full log, minus the action
+               code: this is a glance at what happened, not a place to filter. -->
+          <div class="feed feed-compact">
+            <div v-for="entry in overview.recentActivity" :key="entry.id" class="feed-row">
+              <time
+                class="feed-time"
+                :datetime="entry.createdAt"
+                :title="new Date(entry.createdAt).toLocaleString()"
+              >{{ formatShortTime(entry.createdAt) }}</time>
+              <span class="feed-actor" :title="entry.actor">{{ entry.actor }}</span>
+              <span class="feed-summary" :title="entry.summary">{{ entry.summary }}</span>
+            </div>
           </div>
         </div>
       </div>

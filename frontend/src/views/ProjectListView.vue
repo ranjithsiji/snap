@@ -95,9 +95,11 @@ async function create() {
     <div
       v-for="project in projects"
       :key="project.id"
-      class="card"
-      style="cursor: pointer"
+      class="card card-link"
+      tabindex="0"
+      role="link"
       @click="router.push({ name: 'project', params: { id: project.id } })"
+      @keydown.enter.self="router.push({ name: 'project', params: { id: project.id } })"
     >
       <div class="row wrap">
         <div>

@@ -86,9 +86,11 @@ onMounted(async () => {
       <div
         v-for="campaign in shown"
         :key="campaign.id"
-        class="card"
-        style="cursor: pointer"
+        class="card card-link"
+        tabindex="0"
+        role="link"
         @click="router.push({ name: 'campaign', params: { id: campaign.slug } })"
+        @keydown.enter.self="router.push({ name: 'campaign', params: { id: campaign.slug } })"
       >
         <div class="row wrap">
           <div>

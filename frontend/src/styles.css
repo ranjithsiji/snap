@@ -214,11 +214,15 @@ body {
 
 .topnav {
   display: flex;
-  gap: var(--spacing-100);
+  flex-wrap: wrap;
+  column-gap: var(--spacing-100);
+  row-gap: var(--spacing-25);
   margin-right: auto;
 }
 
+/* Links wrap as a whole rather than mid-label ("My / rounds"). */
 .topnav a {
+  white-space: nowrap;
   color: rgba(255, 255, 255, 0.75);
   text-decoration: none;
   padding: var(--spacing-25) 0;
@@ -268,6 +272,11 @@ body {
 
 .content {
   flex: 1;
+  /* border-box, as on the footer: content-box added the side padding to
+     the 100% width, so on a phone the page ran 48px past the screen and,
+     with overflow-x hidden on the body, its right edge was cut off —
+     buttons, cards and table edges alike. */
+  box-sizing: border-box;
   width: 100%;
   max-width: 75rem;
   margin: 0 auto;
@@ -365,6 +374,9 @@ body {
 
 .page-head {
   display: flex;
+  /* Wraps so the page's buttons drop below the title on a phone, rather
+     than squeezing it into a narrow column beside them. */
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--spacing-100);
@@ -1877,7 +1889,9 @@ body {
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+  /* auto-fit, not auto-fill: with six stats on a wide screen auto-fill
+     kept empty tracks at the end and the cards stopped short of the edge. */
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
   gap: var(--spacing-100);
 }
 
@@ -2118,4 +2132,102 @@ body {
   min-height: 0.875rem;
   width: 0.875rem;
   height: 0.875rem;
+}
+
+/* --- Clickable cards --------------------------------------------------- */
+
+/* Campaign, project and round cards open their record when clicked. They
+   gave no sign of it until the cursor changed: now the border and shadow
+   lift on hover, and keyboard focus gets the same treatment plus a ring,
+   since these cards are focusable and open on Enter. */
+.card-link {
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
+}
+
+.card-link:hover {
+  border-color: var(--border-color-progressive);
+  box-shadow: 0 2px 4px var(--snap-shadow), 0 6px 16px var(--snap-shadow);
+}
+
+.card-link:focus-visible {
+  outline: 2px solid var(--border-color-progressive);
+  outline-offset: 2px;
+  border-color: var(--border-color-progressive);
+}
+
+.card-link:active {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-link {
+    transition: none;
+  }
+
+  .card-link:active {
+    transform: none;
+  }
+}
+
+/* The overview's recent activity: the log's one-line rows, inside a card
+   that already has its own padding, and without the action-code column. */
+.feed-compact .feed-row {
+  grid-template-columns: max-content minmax(0, max-content) minmax(0, 1fr);
+  padding-inline: 0;
+}
+
+@media (max-width: 640px) {
+  .feed-compact .feed-row {
+    grid-template-columns: 1fr;
+  }
+
+  .feed-compact .feed-actor {
+    max-width: none;
+  }
+}
+
+.feed-compact .feed-actor {
+  max-width: 9rem;
+}
+
+/* Users-by-role is four short lines; the activity beside it is what needs
+   the width. */
+.overview-split {
+  grid-template-columns: minmax(14rem, 1fr) 2fr;
+}
+
+@media (max-width: 55rem) {
+  .overview-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.feed-compact .feed-row:hover {
+  background-color: transparent;
+}
+
+/* --- Form fields ------------------------------------------------------- */
+
+/* A field's description is help text, but at the label's own size it
+   read as a second label. Smaller and subtler, and set off from the
+   control by a little space. */
+.cdx-field .cdx-label__description {
+  font-size: var(--font-size-small, 0.875rem);
+  color: var(--color-subtle);
+  line-height: 1.45;
+  margin-bottom: var(--spacing-25, 0.25rem);
+}
+
+.cdx-field + .cdx-field {
+  margin-top: var(--spacing-125, 1.25rem);
+}
+
+/* A page's own action buttons (Edit, Archive, Re-import, Add round…)
+   wrap onto a second line on a narrow screen instead of running off it. */
+.page-head > .row {
+  flex-wrap: wrap;
 }

@@ -205,9 +205,11 @@ async function reimport() {
           <div
             v-for="round in campaign.rounds"
             :key="round.id"
-            class="round-waterfall-item card"
-            style="cursor: pointer"
+            class="round-waterfall-item card card-link"
+            tabindex="0"
+            role="link"
             @click="router.push({ name: 'round', params: { id: round.id } })"
+            @keydown.enter.self="router.push({ name: 'round', params: { id: round.id } })"
           >
             <span class="round-waterfall-dot"></span>
 
