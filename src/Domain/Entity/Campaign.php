@@ -91,11 +91,17 @@ class Campaign
      *
      * @var Collection<int, CampaignImage>
      */
+    // EXTRA_LAZY: every campaign summary shows its image count, and with
+    // the default lazy loading count() hydrated the whole pool to get it —
+    // thousands of rows per campaign on each list request, enough to push
+    // a Toolforge PHP worker past its limits and have the proxy drop the
+    // connection. Now count() is one COUNT query.
     #[ORM\OneToMany(
         targetEntity: CampaignImage::class,
         mappedBy: 'campaign',
         cascade: ['persist', 'remove'],
-        orphanRemoval: true
+        orphanRemoval: true,
+        fetch: 'EXTRA_LAZY',
     )]
     private Collection $images;
 

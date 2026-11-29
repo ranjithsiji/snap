@@ -147,9 +147,10 @@ const roundColumns = [
 ]
 
 async function loadStructure() {
-  const [projectData, campaignData] = await Promise.all([
+  const [projectData, campaignData, roundData] = await Promise.all([
     api.get('/projects'),
     api.get('/campaigns'),
+    api.get('/admin/rounds'),
   ])
 
   // Flattened for the table, which sorts and searches on plain values.
@@ -159,21 +160,10 @@ async function loadStructure() {
   }))
   campaigns.value = campaignData.campaigns
 
-  // There is no admin-wide rounds endpoint — rounds belong to campaigns,
-  // so they are gathered from the campaigns just listed.
-  const lists = await Promise.all(
-    campaigns.value.map(async (campaign) => {
-      const data = await api.get(`/campaigns/${campaign.id}`)
-
-      return (data.campaign.rounds ?? []).map((round) => ({
-        ...round,
-        campaignName: campaign.name,
-        campaignArchived: campaign.isArchived,
-      }))
-    }),
-  )
-
-  rounds.value = lists.flat()
+  // One request for every round. Gathering them by fetching each campaign
+  // in parallel sent a burst Toolforge's few PHP workers could not keep
+  // up with, and some requests came back as proxy errors.
+  rounds.value = roundData.rounds
 }
 
 /**

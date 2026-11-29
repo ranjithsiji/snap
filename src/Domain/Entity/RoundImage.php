@@ -51,7 +51,8 @@ class RoundImage
     private DateTimeImmutable $addedAt;
 
     /** @var Collection<int, Vote> */
-    #[ORM\OneToMany(targetEntity: Vote::class, mappedBy: 'image', cascade: ['persist', 'remove'], orphanRemoval: true)]
+    // EXTRA_LAZY so an image's vote count does not load its votes.
+    #[ORM\OneToMany(targetEntity: Vote::class, mappedBy: 'image', cascade: ['persist', 'remove'], orphanRemoval: true, fetch: 'EXTRA_LAZY')]
     private Collection $votes;
 
     public function __construct(Round $round, CampaignImage $image)

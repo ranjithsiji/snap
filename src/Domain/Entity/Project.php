@@ -63,7 +63,9 @@ class Project
     private Collection $roleAssignments;
 
     /** @var Collection<int, Campaign> */
-    #[ORM\OneToMany(targetEntity: Campaign::class, mappedBy: 'project')]
+    // EXTRA_LAZY so the campaign count on a project summary is a COUNT
+    // query rather than loading every campaign.
+    #[ORM\OneToMany(targetEntity: Campaign::class, mappedBy: 'project', fetch: 'EXTRA_LAZY')]
     #[ORM\OrderBy(['createdAt' => 'DESC'])]
     private Collection $campaigns;
 

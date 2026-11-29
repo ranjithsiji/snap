@@ -138,6 +138,7 @@ return function (App $app): void {
             $admin->post('/rounds/{id}/reopen', [RoundActions::class, 'reopen']);
 
             $admin->get('/admin/overview', [UserActions::class, 'overview']);
+            $admin->get('/admin/rounds', [RoundActions::class, 'listAll']);
             $admin->get('/admin/activity', [UserActions::class, 'activity']);
 
             $admin->get('/admin/users', [UserActions::class, 'list']);

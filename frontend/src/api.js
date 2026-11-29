@@ -14,7 +14,42 @@ class ApiError extends Error {
   }
 }
 
+// What Toolforge's proxy answers when the PHP worker behind it dropped the
+// request or was too busy to take it: 502/503/504, with a plain-text body
+// like "upstream connect error or disconnect/reset before headers".
+const TRANSIENT = new Set([502, 503, 504])
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
 async function request(method, path, body) {
+  // Only reads are retried: they are safe to repeat, whereas a POST that
+  // was dropped after the server acted on it would act twice.
+  const attempts = method === 'GET' ? 3 : 1
+
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await send(method, path, body)
+    } catch (e) {
+      const transient = e instanceof TypeError || TRANSIENT.has(e.status)
+
+      if (!transient || attempt >= attempts) {
+        throw transient ? friendly(e) : e
+      }
+
+      await sleep(400 * attempt)
+    }
+  }
+}
+
+/** The proxy's own wording means nothing to a user; say what happened. */
+function friendly(e) {
+  return new ApiError(
+    'The server did not respond (it may be busy or restarting). Please try again in a moment.',
+    e.status ?? 0,
+  )
+}
+
+async function send(method, path, body) {
   const options = {
     method,
     credentials: 'same-origin',

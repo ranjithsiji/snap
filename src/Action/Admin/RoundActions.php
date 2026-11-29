@@ -466,6 +466,30 @@ class RoundActions
     }
 
     /**
+     * Every round in the tool, for the admin dashboard.
+     *
+     * The dashboard used to gather rounds by requesting each campaign in
+     * turn, all at once — one request per campaign on top of the rest of
+     * the page, which on Toolforge's few PHP workers was enough to have
+     * some of them dropped. One query answers it.
+     */
+    public function listAll(Request $request, Response $response): Response
+    {
+        $rounds = $this->em->createQueryBuilder()
+            ->select('r', 'c')
+            ->from(Round::class, 'r')
+            ->join('r.campaign', 'c')
+            ->orderBy('c.createdAt', 'DESC')
+            ->addOrderBy('r.sequence', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return Json::write($response, [
+            'rounds' => array_map(static fn (Round $r): array => Presenter::round($r), $rounds),
+        ]);
+    }
+
+    /**
      * Reopens a round that was finalized by mistake.
      *
      * Every other round action here is the organizer's to take. This one is
