@@ -19,6 +19,9 @@ const routes = [
 
   // Public: describes the tool to people who have not logged in, and is
   // where the Toolforge tool listing points.
+  // Public, like About: a juror should be able to read how judging works
+  // before they have signed in for the first time.
+  { path: '/help', name: 'help', component: () => import('@/views/HelpView.vue'), meta: { public: true } },
   { path: '/about', name: 'about', component: () => import('@/views/AboutView.vue'), meta: { public: true } },
 
   // Organizer (read) and administrator (write)
