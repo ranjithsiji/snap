@@ -206,6 +206,7 @@ async function reimport() {
             v-for="round in campaign.rounds"
             :key="round.id"
             class="round-waterfall-item card card-link"
+            :class="`method-${round.votingMethod}`"
             tabindex="0"
             role="link"
             @click="router.push({ name: 'round', params: { id: round.id } })"
@@ -228,7 +229,7 @@ async function reimport() {
                 </div>
               </div>
               <span class="spacer"></span>
-              <CdxInfoChip :status="round.state === 'active' ? 'success' : 'notice'">
+              <CdxInfoChip class="state-chip" :class="`state-${round.state}`">
                 {{ round.state }}
               </CdxInfoChip>
               <!-- Judging only when there is judging to do; View round

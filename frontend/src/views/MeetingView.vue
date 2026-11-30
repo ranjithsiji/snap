@@ -317,7 +317,7 @@ function lightboxStep(direction) {
       </div>
 
       <div class="row">
-        <CdxInfoChip :status="isFinalized ? 'success' : 'notice'">
+        <CdxInfoChip class="state-chip" :class="isFinalized ? 'state-finalized' : 'state-active'">
           {{ isFinalized ? 'finalized' : 'open' }}
         </CdxInfoChip>
 

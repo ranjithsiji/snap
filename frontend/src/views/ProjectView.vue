@@ -14,7 +14,7 @@ import {
 import { cdxIconNext } from '@wikimedia/codex-icons'
 import CommonsLookup from '@/components/CommonsLookup.vue'
 import { api } from '@/api'
-import { formatNumber } from '@/format'
+import { accentFor, formatNumber, initialsOf } from '@/format'
 
 /**
  * One project: its campaigns, and the lead who runs it.
@@ -192,12 +192,14 @@ async function createCampaign() {
           v-for="c in project.campaigns"
           :key="c.id"
           class="card card-link"
+          :class="accentFor(c.name)"
           tabindex="0"
           role="link"
           @click="router.push({ name: 'campaign', params: { id: c.slug } })"
           @keydown.enter.self="router.push({ name: 'campaign', params: { id: c.slug } })"
         >
-          <div class="row wrap">
+          <div class="row wrap card-row">
+            <span class="avatar" aria-hidden="true">{{ initialsOf(c.name) }}</span>
             <div>
               <strong>{{ c.name }}</strong>
               <p class="muted" style="margin: 0.25rem 0 0; font-size: 0.875rem">

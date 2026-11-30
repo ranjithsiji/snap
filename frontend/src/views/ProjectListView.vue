@@ -15,7 +15,7 @@ import {
 import { cdxIconNext } from '@wikimedia/codex-icons'
 import CommonsLookup from '@/components/CommonsLookup.vue'
 import { api } from '@/api'
-import { formatNumber } from '@/format'
+import { accentFor, formatNumber, initialsOf } from '@/format'
 
 /**
  * Projects are the contest families — Wiki Loves Folklore, Wiki Loves
@@ -96,12 +96,14 @@ async function create() {
       v-for="project in projects"
       :key="project.id"
       class="card card-link"
+      :class="accentFor(project.name)"
       tabindex="0"
       role="link"
       @click="router.push({ name: 'project', params: { id: project.id } })"
       @keydown.enter.self="router.push({ name: 'project', params: { id: project.id } })"
     >
-      <div class="row wrap">
+      <div class="row wrap card-row">
+        <span class="avatar" aria-hidden="true">{{ initialsOf(project.name) }}</span>
         <div>
           <h2 class="section-title">{{ project.name }}</h2>
           <p class="muted" style="margin: 0; font-size: 0.875rem">

@@ -278,7 +278,9 @@ body {
      buttons, cards and table edges alike. */
   box-sizing: border-box;
   width: 100%;
-  max-width: 75rem;
+  /* The padding is now inside the width, so it is added back here to
+     keep the 75rem measure the footer is aligned to. */
+  max-width: calc(75rem + 2 * var(--spacing-150));
   margin: 0 auto;
   padding: var(--spacing-150);
 }
@@ -2230,4 +2232,295 @@ body {
    wrap onto a second line on a narrow screen instead of running off it. */
 .page-head > .row {
   flex-wrap: wrap;
+}
+
+/* =======================================================================
+   Colour system
+   -----------------------------------------------------------------------
+   The four voting-method colours of the round badges (teal yes/no, pink
+   rating, blue ranking, purple meeting) widened into one palette, with
+   amber and green, and used throughout: a round carries its method's
+   colour, a state its own, and each campaign and project a stable colour
+   from its name (accentFor() in format.js). Every accent is three tokens —
+   a vivid fill, a text-safe foreground and a soft background — redefined
+   for dark mode below, so nothing here needs a second dark rule.
+   ======================================================================= */
+
+:root {
+  --accent-teal: #1fbf9f;
+  --accent-teal-fg: #0a7360;
+  --accent-teal-bg: #e2f7f2;
+  --accent-blue: #5b85f5;
+  --accent-blue-fg: #2c55c7;
+  --accent-blue-bg: #e9efff;
+  --accent-purple: #9b74e8;
+  --accent-purple-fg: #6440b8;
+  --accent-purple-bg: #f2ebff;
+  --accent-pink: #e86bb6;
+  --accent-pink-fg: #ad2f78;
+  --accent-pink-bg: #fdebf5;
+  --accent-amber: #f0a92e;
+  --accent-amber-fg: #8f5a00;
+  --accent-amber-bg: #fff4dc;
+  --accent-green: #4cb866;
+  --accent-green-fg: #26733a;
+  --accent-green-bg: #e7f6eb;
+
+  --snap-bar-end: #0a6fa8;
+  --snap-brand-gradient: linear-gradient(90deg, var(--accent-teal), var(--accent-blue), var(--accent-purple));
+}
+
+:root[data-theme='dark'] {
+  --accent-teal: #2fc9a8;
+  --accent-teal-fg: #6fe0c6;
+  --accent-teal-bg: #10302a;
+  --accent-blue: #6d93ff;
+  --accent-blue-fg: #a5bdff;
+  --accent-blue-bg: #18223f;
+  --accent-purple: #a785f0;
+  --accent-purple-fg: #cbb5ff;
+  --accent-purple-bg: #251c3d;
+  --accent-pink: #ee7cc0;
+  --accent-pink-fg: #f7aad6;
+  --accent-pink-bg: #3a1a2d;
+  --accent-amber: #f0b245;
+  --accent-amber-fg: #f5c877;
+  --accent-amber-bg: #33270f;
+  --accent-green: #5cc476;
+  --accent-green-fg: #8fdaa2;
+  --accent-green-bg: #13301c;
+
+  --snap-bar-end: #16232e;
+}
+
+/* One class picks an accent; everything below reads --accent*. */
+.accent-teal, .method-yesno, .state-active {
+  --accent: var(--accent-teal); --accent-fg: var(--accent-teal-fg); --accent-bg: var(--accent-teal-bg);
+}
+.accent-blue, .method-rank, .state-finalized {
+  --accent: var(--accent-blue); --accent-fg: var(--accent-blue-fg); --accent-bg: var(--accent-blue-bg);
+}
+.accent-purple, .method-meeting {
+  --accent: var(--accent-purple); --accent-fg: var(--accent-purple-fg); --accent-bg: var(--accent-purple-bg);
+}
+.accent-pink, .method-rating {
+  --accent: var(--accent-pink); --accent-fg: var(--accent-pink-fg); --accent-bg: var(--accent-pink-bg);
+}
+.accent-amber, .state-paused {
+  --accent: var(--accent-amber); --accent-fg: var(--accent-amber-fg); --accent-bg: var(--accent-amber-bg);
+}
+.accent-green {
+  --accent: var(--accent-green); --accent-fg: var(--accent-green-fg); --accent-bg: var(--accent-green-bg);
+}
+/* Active reads as "go", so green rather than the yes/no teal. */
+.state-active {
+  --accent: var(--accent-green); --accent-fg: var(--accent-green-fg); --accent-bg: var(--accent-green-bg);
+}
+.state-draft {
+  --accent: var(--border-color-base); --accent-fg: var(--color-subtle); --accent-bg: var(--background-color-interactive-subtle);
+}
+
+/* --- Page chrome ------------------------------------------------------- */
+
+/* The bar deepens from the brand blue to a brighter one across the page. */
+.topbar {
+  background-image: linear-gradient(100deg, var(--snap-bar) 0%, var(--snap-bar) 35%, var(--snap-bar-end) 100%);
+}
+
+/* A soft wash of the palette behind the top of every page, so the page
+   ground is not a flat grey-white. Fixed to the page, not the viewport. */
+body {
+  background-image:
+    radial-gradient(60rem 22rem at 8% -6rem, color-mix(in srgb, var(--accent-teal) 10%, transparent), transparent 70%),
+    radial-gradient(55rem 22rem at 92% -6rem, color-mix(in srgb, var(--accent-purple) 9%, transparent), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+/* The brand gradient as a short rule under each page title. */
+.page-head .page-title::after {
+  content: '';
+  display: block;
+  width: 2.75rem;
+  height: 4px;
+  margin-top: 0.45rem;
+  border-radius: 2px;
+  background-image: var(--snap-brand-gradient);
+}
+
+/* Framed tabs: the selected one is marked with a coloured cap. */
+.cdx-tabs--framed > .cdx-tabs__header .cdx-tabs__list__item[aria-selected='true'] {
+  box-shadow: inset 0 3px 0 var(--color-progressive);
+}
+
+/* Tables: the header band takes the brand's tint rather than grey. */
+.table-scroll thead th {
+  background-color: var(--background-color-progressive-subtle);
+  color: var(--color-progressive);
+}
+
+/* Progress meters fill with the brand gradient. */
+.meter span {
+  background-image: var(--snap-brand-gradient);
+}
+
+/* An empty list is an invitation, not a void: a dashed, tinted frame. */
+.card.empty {
+  border: 1px dashed color-mix(in srgb, var(--color-progressive) 35%, var(--border-color-base));
+  background-image: linear-gradient(180deg, var(--background-color-progressive-subtle), var(--background-color-base) 70%);
+}
+
+/* --- Avatar tiles ------------------------------------------------------ */
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 12px;
+  background-image: linear-gradient(135deg, var(--accent, var(--accent-blue)), var(--accent-fg, var(--accent-blue-fg)));
+  color: #fff;
+  font-weight: var(--font-weight-bold);
+  font-size: 0.9375rem;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent, var(--accent-blue)) 35%, transparent);
+}
+
+.card-row {
+  gap: var(--spacing-100);
+}
+
+/* --- Coloured cards ---------------------------------------------------- */
+
+/* A campaign or project card carries its colour down its left edge, and
+   takes it as the hover border. */
+.card.card-link[class*='accent-'] {
+  box-shadow: inset 4px 0 0 var(--accent), 0 1px 2px var(--snap-shadow), 0 1px 3px var(--snap-shadow);
+}
+
+.card.card-link[class*='accent-']:hover {
+  border-color: var(--accent);
+  box-shadow: inset 4px 0 0 var(--accent), 0 2px 4px var(--snap-shadow), 0 8px 20px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* A juror's round card: a band of its method's colour across the top,
+   and its progress meter in the same colour. */
+.round-card[class*='method-'] {
+  border-top: 4px solid var(--accent);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent-bg) 70%, transparent), var(--background-color-base) 7rem);
+}
+
+.round-card[class*='method-'] .meter span {
+  background-image: none;
+  background-color: var(--accent);
+}
+
+/* The campaign page's round rail: each stage's dot and edge in its
+   method's colour, so a yes/no → rating → ranking pipeline reads as one. */
+.round-waterfall-item[class*='method-'] {
+  box-shadow: inset 4px 0 0 var(--accent), 0 1px 2px var(--snap-shadow), 0 1px 3px var(--snap-shadow);
+}
+
+.round-waterfall-item[class*='method-']:hover {
+  border-color: var(--accent);
+}
+
+.round-waterfall-item[class*='method-'] .round-waterfall-dot {
+  border-color: var(--accent);
+  background-color: var(--accent-bg);
+}
+
+.round-waterfall-item[class*='method-'] .round-type-icon {
+  color: var(--accent-fg);
+}
+
+.round-waterfall::before {
+  background-image: linear-gradient(180deg, var(--accent-teal), var(--accent-pink), var(--accent-blue), var(--accent-purple));
+}
+
+/* --- State chips ------------------------------------------------------- */
+
+/* A round's state in its own colour, with a dot: green active, amber
+   paused, blue finalized, grey draft. */
+.cdx-info-chip.state-chip {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background-color: var(--accent-bg);
+  color: var(--accent-fg);
+  font-weight: var(--font-weight-bold);
+  text-transform: capitalize;
+}
+
+.cdx-info-chip.state-chip .cdx-info-chip__text {
+  color: inherit;
+}
+
+.cdx-info-chip.state-chip::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  background-color: var(--accent);
+}
+
+.cdx-info-chip.state-active::before {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+/* --- Stat cards -------------------------------------------------------- */
+
+/* The admin overview's figures, each in its own colour. */
+.stat-grid .stat-card {
+  position: relative;
+  overflow: hidden;
+  border-top: 3px solid var(--stat, var(--accent-blue));
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--stat, var(--accent-blue)) 9%, transparent), transparent 75%);
+}
+
+.stat-grid .stat-card .stat-value {
+  color: var(--stat-fg, var(--accent-blue-fg));
+}
+
+.stat-grid .stat-card:nth-child(6n + 1) { --stat: var(--accent-blue); --stat-fg: var(--accent-blue-fg); }
+.stat-grid .stat-card:nth-child(6n + 2) { --stat: var(--accent-teal); --stat-fg: var(--accent-teal-fg); }
+.stat-grid .stat-card:nth-child(6n + 3) { --stat: var(--accent-purple); --stat-fg: var(--accent-purple-fg); }
+.stat-grid .stat-card:nth-child(6n + 4) { --stat: var(--accent-pink); --stat-fg: var(--accent-pink-fg); }
+.stat-grid .stat-card:nth-child(6n + 5) { --stat: var(--accent-green); --stat-fg: var(--accent-green-fg); }
+.stat-grid .stat-card:nth-child(6n + 6) { --stat: var(--accent-amber); --stat-fg: var(--accent-amber-fg); }
+
+/* --- Round page -------------------------------------------------------- */
+
+.round-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-50);
+}
+
+/* The voting method as a filled pill in its colour. */
+.method-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background-color: var(--accent-bg);
+  color: var(--accent-fg);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-bold);
+}
+
+/* The action panel carries the method's colour along its top edge, and
+   names itself so its left half is not an empty slab. */
+.round-actions-panel[class*='method-'] {
+  border-top: 3px solid var(--accent);
+  background-image: linear-gradient(90deg, var(--accent-bg), var(--background-color-base) 45%);
+}
+
+.round-actions-label {
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent-fg, var(--color-subtle));
 }

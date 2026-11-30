@@ -13,7 +13,7 @@ import {
 import { cdxIconNext } from '@wikimedia/codex-icons'
 import { api } from '@/api'
 import { useSession } from '@/stores/session'
-import { formatNumber } from '@/format'
+import { accentFor, formatNumber, initialsOf } from '@/format'
 
 const session = useSession()
 const router = useRouter()
@@ -87,12 +87,14 @@ onMounted(async () => {
         v-for="campaign in shown"
         :key="campaign.id"
         class="card card-link"
+        :class="accentFor(campaign.name)"
         tabindex="0"
         role="link"
         @click="router.push({ name: 'campaign', params: { id: campaign.slug } })"
         @keydown.enter.self="router.push({ name: 'campaign', params: { id: campaign.slug } })"
       >
-        <div class="row wrap">
+        <div class="row wrap card-row">
+          <span class="avatar" aria-hidden="true">{{ initialsOf(campaign.name) }}</span>
           <div>
             <h2 class="section-title">{{ campaign.name }}</h2>
             <p class="muted" style="margin: 0; font-size: 0.875rem">

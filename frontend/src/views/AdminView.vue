@@ -792,7 +792,7 @@ async function createUser() {
           </a>
         </template>
         <template #cell-state="{ row }">
-          <CdxInfoChip :status="row.state === 'active' ? 'success' : 'notice'">
+          <CdxInfoChip class="state-chip" :class="`state-${row.state}`">
             {{ row.state }}
           </CdxInfoChip>
         </template>
@@ -899,7 +899,7 @@ async function createUser() {
           </a>
         </template>
         <template #cell-state="{ row }">
-          <CdxInfoChip status="notice">{{ row.state }}</CdxInfoChip>
+          <CdxInfoChip class="state-chip" :class="`state-${row.state}`">{{ row.state }}</CdxInfoChip>
         </template>
       </DataTable>
     </template>

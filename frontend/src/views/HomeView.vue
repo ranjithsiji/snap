@@ -119,9 +119,14 @@ onMounted(async () => {
   <!-- Cards rather than rows: each carries its own progress, and a juror
        scanning this page is choosing which round to work on. -->
   <div v-else class="round-cards">
-    <div v-for="round in shown" :key="round.id" class="card round-card">
+    <div
+      v-for="round in shown"
+      :key="round.id"
+      class="card round-card"
+      :class="`method-${round.votingMethod}`"
+    >
       <div class="row wrap round-card-head">
-        <CdxInfoChip :status="round.state === 'active' ? 'success' : 'notice'">
+        <CdxInfoChip class="state-chip" :class="`state-${round.state}`">
           {{ round.state }}
         </CdxInfoChip>
         <span class="spacer"></span>

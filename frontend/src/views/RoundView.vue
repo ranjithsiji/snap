@@ -361,11 +361,16 @@ async function submitDerivation() {
           {{ round.campaignName }}
         </router-link>
         <h1 class="page-title">{{ round.name }}</h1>
-        <p class="page-subtitle">
-          {{ round.votingMethodLabel }} · {{ round.state }}
-          <template v-if="round.derivedFromRoundName">
-            · from {{ round.derivedFromRoundName }}
-          </template>
+        <!-- Method and state as chips in their own colours — the same ones
+             the round carries on the campaign page and the juror's home. -->
+        <p class="page-subtitle round-head-meta">
+          <span class="method-pill" :class="`method-${round.votingMethod}`">
+            {{ round.votingMethodLabel }}
+          </span>
+          <CdxInfoChip class="state-chip" :class="`state-${round.state}`">{{ round.state }}</CdxInfoChip>
+          <span v-if="round.derivedFromRoundName" class="muted">
+            from {{ round.derivedFromRoundName }}
+          </span>
         </p>
       </div>
       <div class="row" style="gap: 0.5rem">
@@ -397,8 +402,10 @@ async function submitDerivation() {
          card: these are the actions someone visiting this page is most
          likely here to take, and they used to require scrolling past
          everything else to reach. -->
-    <div class="card round-actions-panel">
-      <div class="row row-end wrap">
+    <div class="card round-actions-panel" :class="`method-${round.votingMethod}`">
+      <div class="row wrap">
+        <span class="round-actions-label">Round actions</span>
+        <span class="spacer"></span>
         <!-- Disabled rather than hidden while the round is empty: the
              server refuses this anyway, and offering a button that only
              returns an error is worse than showing why it is not ready. -->
