@@ -27,6 +27,7 @@ onMounted(async () => {
       <h1 class="page-title">Results</h1>
       <p class="page-subtitle">Published results of campaigns judged with Snap</p>
     </div>
+    <RouterLink :to="{ name: 'file-lookup' }" class="results-lookup-link">Look up a file</RouterLink>
   </div>
 
   <CdxMessage v-if="error" type="error">{{ error }}</CdxMessage>

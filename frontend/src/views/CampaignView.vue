@@ -20,6 +20,7 @@ import {
 } from '@wikimedia/codex-icons'
 import CommonsChipInput from '@/components/CommonsChipInput.vue'
 import ReportPublisher from '@/components/ReportPublisher.vue'
+import CampaignActivity from '@/components/CampaignActivity.vue'
 import { api } from '@/api'
 import { formatDeadline, formatNumber } from '@/format'
 
@@ -284,5 +285,7 @@ async function reimport() {
         </div>
       </div>
     </div>
+
+    <CampaignActivity :campaign-id="campaign.id" />
   </template>
 </template>

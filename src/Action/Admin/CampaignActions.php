@@ -355,6 +355,37 @@ class CampaignActions
         );
     }
 
+    /**
+     * The campaign's own history — what was done to it, its rounds and
+     * their images, and by whom — for the people running it. The tool-wide
+     * log stays an admin's; this is the slice an organizer is entitled to.
+     */
+    public function activity(Request $request, Response $response, array $args): Response
+    {
+        $campaign = $this->find($args['id']);
+        $actor = $this->requireActor($request);
+
+        $this->access->requireOrganizer($actor, $campaign);
+
+        $query = $request->getQueryParams();
+        $page = $this->log->recent(
+            min(200, max(1, (int) ($query['limit'] ?? 50))),
+            max(0, (int) ($query['offset'] ?? 0)),
+            isset($query['action']) ? (string) $query['action'] : null,
+            campaignId: (int) $campaign->getId(),
+        );
+
+        // Where a request came from is for admins, as on the main log.
+        if (!$this->access->isAdmin($actor)) {
+            $page['entries'] = array_map(
+                static fn (array $entry): array => ['ipAddress' => null] + $entry,
+                $page['entries'],
+            );
+        }
+
+        return Json::write($response, $page);
+    }
+
     /** Re-runs the import to pick up files added to the source since. */
     public function reimport(Request $request, Response $response, array $args): Response
     {

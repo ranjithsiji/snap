@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use JuryTool\Action\Admin\CampaignActions;
+use JuryTool\Action\FileActions;
 use JuryTool\Action\ReportActions;
 use JuryTool\Action\Admin\CommonsActions;
 use JuryTool\Action\Admin\ImageReviewActions;
@@ -55,6 +56,7 @@ return function (App $app): void {
         // Published results reports: public by design, no sign-in needed.
         $api->get('/public/reports', [ReportActions::class, 'index']);
         $api->get('/public/reports/{slug}', [ReportActions::class, 'show']);
+        $api->get('/public/files', [FileActions::class, 'lookup']);
 
         // --- Juror ----------------------------------------------------
         $api->group('', function (RouteCollectorProxy $jury) use ($access): void {
@@ -116,6 +118,7 @@ return function (App $app): void {
             $org->put('/campaigns/{id}/participants', [CampaignActions::class, 'setParticipants']);
             $org->get('/campaigns/{id}', [CampaignActions::class, 'show']);
             $org->patch('/campaigns/{id}', [CampaignActions::class, 'update']);
+            $org->get('/campaigns/{id}/activity', [CampaignActions::class, 'activity']);
             $org->get('/campaigns/{id}/report', [ReportActions::class, 'status']);
             $org->post('/campaigns/{id}/report', [ReportActions::class, 'publish']);
             $org->delete('/campaigns/{id}/report', [ReportActions::class, 'unpublish']);

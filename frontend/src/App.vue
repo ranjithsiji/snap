@@ -88,6 +88,7 @@ async function logout() {
       </p>
       <nav class="sitefooter-links" aria-label="Footer">
         <RouterLink :to="{ name: 'public-reports' }">Results</RouterLink>
+        <RouterLink :to="{ name: 'file-lookup' }">File lookup</RouterLink>
         <RouterLink :to="{ name: 'help' }">Help</RouterLink>
         <RouterLink :to="{ name: 'about' }">About</RouterLink>
         <a href="https://github.com/ranjithsiji/snap">Source</a>

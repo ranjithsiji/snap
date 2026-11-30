@@ -13,6 +13,7 @@ const sections = [
   { id: 'organizers', title: 'Running rounds' },
   { id: 'leads', title: 'Campaigns' },
   { id: 'admins', title: 'Administration' },
+  { id: 'lookup', title: 'Looking up a file' },
   { id: 'trouble', title: 'When something goes wrong' },
 ]
 
@@ -301,6 +302,12 @@ const problems = [
           rounds as they are now, and <em>Unpublish</em> takes it down.
         </p>
 
+        <h3>The campaign’s activity</h3>
+        <p>
+          The <strong>Activity</strong> panel at the bottom of the campaign page lists everything done to the
+          campaign, its rounds and their images — who did it and when — for the people running it.
+        </p>
+
         <h3>Archiving</h3>
         <p>
           When a campaign is over, choose <strong>Archive</strong> on its page. It and its rounds move to the
@@ -319,6 +326,20 @@ const problems = [
           <div><dt>Campaigns, Rounds, Archived</dt><dd>Everything in the tool in one place: close, archive, restore or delete campaigns, change round states, and reopen a round finalized by mistake.</dd></div>
           <div><dt>Activity</dt><dd>A log of who did what and when. Hover over an entry’s time for the exact moment.</dd></div>
         </dl>
+      </section>
+
+      <!-- File lookup -->
+      <section id="lookup" class="card help-section">
+        <h2>Looking up a file</h2>
+        <p>
+          <RouterLink :to="{ name: 'file-lookup' }">File lookup</RouterLink> shows which campaigns and rounds a
+          Commons file was entered in and how it did. Type its name, with or without <code>File:</code>, or paste
+          its Commons link.
+        </p>
+        <p class="muted">
+          Anyone can see campaigns whose results are published. Signed in, you also see the campaigns you
+          organize, with the file’s place and votes in each round.
+        </p>
       </section>
 
       <!-- Troubleshooting -->

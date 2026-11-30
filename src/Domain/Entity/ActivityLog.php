@@ -19,6 +19,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_activity_created', columns: ['created_at'])]
 #[ORM\Index(name: 'idx_activity_actor', columns: ['actor_username'])]
 #[ORM\Index(name: 'idx_activity_action', columns: ['action'])]
+#[ORM\Index(name: 'idx_activity_campaign', columns: ['campaign_id', 'created_at'])]
 class ActivityLog
 {
     #[ORM\Id]
@@ -52,6 +53,14 @@ class ActivityLog
     /** Extra structured detail, kept as JSON so the shape can vary by action. */
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $context = null;
+
+    /**
+     * The campaign the entry concerns, if any, so a campaign's organizers
+     * can read its own history. A plain id with no foreign key: the record
+     * of what happened must outlive a deleted round, or campaign.
+     */
+    #[ORM\Column(name: 'campaign_id', type: 'integer', nullable: true)]
+    private ?int $campaignId = null;
 
     #[ORM\Column(name: 'ip_address', type: 'string', length: 45, nullable: true)]
     private ?string $ipAddress = null;
@@ -107,6 +116,16 @@ class ActivityLog
     {
         $this->subjectType = $type;
         $this->subjectId = $id;
+    }
+
+    public function getCampaignId(): ?int
+    {
+        return $this->campaignId;
+    }
+
+    public function setCampaignId(?int $campaignId): void
+    {
+        $this->campaignId = $campaignId;
     }
 
     public function getContext(): ?array

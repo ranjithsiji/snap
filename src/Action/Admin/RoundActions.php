@@ -853,6 +853,7 @@ class RoundActions
 
         $name = $round->getName();
         $id = $round->getId();
+        $campaignId = $round->getCampaign()->getId();
         $actorId = $actor?->getId();
 
         // Counted with a query rather than through $round->getImages().
@@ -879,6 +880,8 @@ class RoundActions
             $id,
             ['images' => $imageCount],
             $request,
+            // The round is gone, so its campaign cannot be looked up from it.
+            campaignId: $campaignId,
         );
 
         return Json::write($response, ['ok' => true]);

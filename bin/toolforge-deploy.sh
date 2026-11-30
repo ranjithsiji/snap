@@ -120,6 +120,12 @@ say "Updating the database schema"
 # a table should disappear without being asked about.
 php bin/console schema:update
 
+say "Linking older activity entries to their campaigns"
+# activity_log.campaign_id is what a campaign's own activity page reads.
+# Entries from before it existed are filled in from their subjects; only
+# empty rows are touched, so this is a no-op on every later deploy.
+php bin/console activity:backfill
+
 # Everything past here writes into the tool's home directory and drives
 # the Toolforge webservice, so it is meaningless — and untidy — anywhere
 # else. Running the script locally still exercises every step above.

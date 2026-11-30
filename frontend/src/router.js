@@ -31,6 +31,8 @@ const routes = [
     props: true,
     meta: { public: true },
   },
+  // Public: what it shows widens with what the viewer may see.
+  { path: '/files', name: 'file-lookup', component: () => import('@/views/FileLookupView.vue'), meta: { public: true } },
   { path: '/help', name: 'help', component: () => import('@/views/HelpView.vue'), meta: { public: true } },
   { path: '/about', name: 'about', component: () => import('@/views/AboutView.vue'), meta: { public: true } },
 

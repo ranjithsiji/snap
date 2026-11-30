@@ -34,6 +34,15 @@ $metadata = static fn (): array => $em->getMetadataFactory()->getAllMetadata();
 
 try {
     switch ($command) {
+        case 'activity:backfill':
+            // Links log entries written before activity_log.campaign_id
+            // existed to their campaign, so each campaign's own activity
+            // page shows its history. Idempotent; the deploy runs it.
+            $filled = $container->get(\JuryTool\Service\ActivityLogger::class)->backfillCampaigns();
+            printf("Linked %d activity entr%s to their campaign.\n", $filled, $filled === 1 ? 'y' : 'ies');
+
+            break;
+
         case 'schema:create':
             (new SchemaTool($em))->createSchema($metadata());
             echo "Schema created.\n";
@@ -416,6 +425,7 @@ try {
                                          (--force allows drops)
               schema:drop --force        Drop all tables
               schema:sql                 Print the CREATE statements
+              activity:backfill          Link older activity entries to their campaign
 
             Users
               user:create <name> <pass> [role]   Create a local account

@@ -93,8 +93,8 @@ where each stands now.
 | Public results report for a finished campaign, published and unpublished by its organizers | `publish_report`, public `/campaign/<id>` | Public page at `/results/<campaign>`, with an index at `/results`: a stored snapshot, published from the campaign page, juror comments optional | Done |
 | Juror comments on votes and ranks | `review` on votes | Comment box on the voting screen and the ranking board; shown in results and the CSV | Done |
 | Translations | vue-i18n, 28 languages via translatewiki.net | English only, strings in the templates | Not yet |
-| A campaign's own audit log | `GET /admin/campaign/<id>/audit` | One admin-only log for the whole tool | Not yet |
-| Look up a file by name | public `/entry/<filename>` | — | Not yet |
+| A campaign's own audit log | `GET /admin/campaign/<id>/audit` | Activity panel on the campaign page for its organizers; entries carry their campaign | Done |
+| Look up a file by name | public `/entry/<filename>` | Public File lookup page at `/files`; organizers also see their unpublished campaigns, with each round's standing | Done |
 | CSV import with metadata, active-user list, frontend error log | `gistcsv` import, `/maintainer/active_users`, `/logs/feel` | File-list URL covers the import; the rest is not needed | Skipped |
 
 ## Where the designs agree
@@ -157,6 +157,13 @@ skips it, so re-saving the file settings cannot undo it.
   summary at publish time (`RoundResultsSummary`); here too it is a
   snapshot, so reopening a round later does not rewrite the public record.
 - **Juror comments** (`review`) on yes/no, rating and rank votes.
+- **A campaign's own audit log** (`/admin/campaign/<id>/audit`): each
+  activity entry records its campaign, so the campaign page shows its
+  organizers that slice of the log. The request's IP stays admin-only.
+- **Entry lookup** (`/entry/<filename>`): which campaigns and rounds a file
+  was in and how it did. Montage's is public; here the public see only
+  campaigns whose results are published, so a lookup cannot leak a running
+  round's standings, and organizers see their own campaigns in full.
 
 ## Ideas worth taking from Montage
 
@@ -164,10 +171,6 @@ Not implemented here yet:
 
 - **Translations** (vue-i18n, 28 languages via translatewiki.net). Every
   string here is in English inside the templates.
-- **A campaign's own audit log** (`/admin/campaign/<id>/audit`) for its
-  organizers; ours is a single admin-only log for the whole tool.
-- **Entry lookup** (public `/entry/<filename>`): which campaign and round a
-  file was in, and how it did.
 - **Threshold wording** (from Montage's TODO): describe a cut-off in the
   round's own units — "at least two yeses", "an average of at least four
   stars" — rather than as a fraction.
