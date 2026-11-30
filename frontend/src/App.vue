@@ -35,6 +35,7 @@ async function logout() {
           <RouterLink v-if="session.isOrganizer" :to="{ name: 'campaigns' }">Campaigns</RouterLink>
           <RouterLink v-if="session.isAdministrator" :to="{ name: 'admin' }">Administration</RouterLink>
         </template>
+        <RouterLink :to="{ name: 'public-reports' }">Results</RouterLink>
         <RouterLink :to="{ name: 'help' }">Help</RouterLink>
         <RouterLink :to="{ name: 'about' }">About</RouterLink>
       </nav>
@@ -86,6 +87,7 @@ async function logout() {
         <a href="https://commons.wikimedia.org/">Wikimedia Commons</a>.
       </p>
       <nav class="sitefooter-links" aria-label="Footer">
+        <RouterLink :to="{ name: 'public-reports' }">Results</RouterLink>
         <RouterLink :to="{ name: 'help' }">Help</RouterLink>
         <RouterLink :to="{ name: 'about' }">About</RouterLink>
         <a href="https://github.com/ranjithsiji/snap">Source</a>

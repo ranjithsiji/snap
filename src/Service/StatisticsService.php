@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JuryTool\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
+use JuryTool\Domain\Entity\ConsensusRank;
 use JuryTool\Domain\Entity\Round;
 use JuryTool\Domain\Entity\RoundImage;
 use JuryTool\Domain\Entity\RoundJuror;
@@ -191,14 +192,56 @@ class StatisticsService
      * Results for a round: each qualified image with its aggregate score.
      *
      * Ordered best-first, which for ranking rounds means the lowest average
-     * position rather than the highest score.
+     * position rather than the highest score — and for a jury meeting, the
+     * position the panel agreed, since a meeting has no votes of its own.
+     * Each row carries the jurors' comments on the image.
      *
      * @return list<array<string, mixed>>
      */
     public function results(Round $round, bool $includeDisqualified = false): array
     {
+        $rows = $round->getVotingMethod() === VotingMethod::Meeting
+            ? $this->meetingRows($round, $includeDisqualified)
+            : $this->votedRows($round, $includeDisqualified);
+
+        $comments = $this->commentsByImage($round);
+
+        $results = [];
+        $position = 1;
+
+        foreach ($rows as $row) {
+            $results[] = [
+                'position' => $position++,
+                'roundImageId' => (int) $row['roundImageId'],
+                'pageId' => (int) $row['pageId'],
+                'title' => $row['title'],
+                'descriptionUrl' => $row['descriptionUrl'],
+                'thumbUrl' => $row['thumbUrl'],
+                'uploader' => $row['uploader'],
+                'uploadedAt' => $row['uploadedAt'] instanceof \DateTimeInterface
+                    ? $row['uploadedAt']->format(\DateTimeInterface::ATOM)
+                    : null,
+                'width' => (int) $row['width'],
+                'height' => (int) $row['height'],
+                'isDisqualified' => (bool) $row['isDisqualified'],
+                'disqualificationReason' => $row['disqualificationReason'],
+                'voteCount' => (int) $row['voteCount'],
+                'averageScore' => $row['averageScore'] !== null ? round((float) $row['averageScore'], 3) : null,
+                'totalScore' => $row['totalScore'] !== null ? (int) $row['totalScore'] : 0,
+                'comments' => $comments[(int) $row['campaignImageId']] ?? [],
+            ];
+        }
+
+        return $results;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function votedRows(Round $round, bool $includeDisqualified): array
+    {
         $dql = 'SELECT
                     ri.id AS roundImageId,
+                    IDENTITY(ri.image) AS campaignImageId,
+                    ci.uploadedAt AS uploadedAt,
                     ci.commonsPageId AS pageId,
                     ci.title AS title,
                     ci.descriptionUrl AS descriptionUrl,
@@ -221,43 +264,98 @@ class StatisticsService
         }
 
         $dql .= ' GROUP BY ri.id, ci.commonsPageId, ci.title, ci.descriptionUrl,
-                          ci.thumbUrl, ci.uploader, ci.width, ci.height,
+                          ci.thumbUrl, ci.uploader, ci.uploadedAt, ci.width, ci.height,
                           ri.isDisqualified, ri.disqualificationReason';
 
         $dql .= $round->getVotingMethod() === VotingMethod::RankOrder
             ? ' ORDER BY averageScore ASC'
             : ' ORDER BY averageScore DESC, voteCount DESC';
 
-        $rows = $this->em->createQuery($dql)
+        return $this->em->createQuery($dql)
             ->setParameter('round', $round)
             ->getResult();
+    }
 
-        $results = [];
-        $position = 1;
+    /**
+     * A meeting's images in the order the panel agreed. Rated nothing
+     * itself, so vote figures are empty; the evidence is in the comments,
+     * carried over from the round the meeting was opened from.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function meetingRows(Round $round, bool $includeDisqualified): array
+    {
+        $dql = 'SELECT
+                    ri.id AS roundImageId,
+                    IDENTITY(ri.image) AS campaignImageId,
+                    ci.commonsPageId AS pageId,
+                    ci.title AS title,
+                    ci.descriptionUrl AS descriptionUrl,
+                    ci.thumbUrl AS thumbUrl,
+                    ci.uploader AS uploader,
+                    ci.uploadedAt AS uploadedAt,
+                    ci.width AS width,
+                    ci.height AS height,
+                    ri.isDisqualified AS isDisqualified,
+                    ri.disqualificationReason AS disqualificationReason,
+                    0 AS voteCount,
+                    cr.position AS averageScore,
+                    0 AS totalScore
+                FROM ' . ConsensusRank::class . ' cr
+                JOIN cr.image ri
+                JOIN ri.image ci
+                WHERE cr.round = :round';
+
+        if (!$includeDisqualified) {
+            $dql .= ' AND ri.isDisqualified = false';
+        }
+
+        $dql .= ' ORDER BY cr.position ASC';
+
+        $rows = $this->em->createQuery($dql)->setParameter('round', $round)->getResult();
+
+        // averageScore carried the agreed position only to share the row
+        // shape; a meeting has no score to report.
+        return array_map(static fn (array $row): array => ['averageScore' => null] + $row, $rows);
+    }
+
+    /**
+     * Jurors' comments in a round, keyed by campaign image so a meeting can
+     * show the remarks made on the same file in the round it came from.
+     *
+     * @return array<int, list<array{juror: string, score: int, comment: string}>>
+     */
+    public function commentsByImage(Round $round): array
+    {
+        $source = $round->getVotingMethod() === VotingMethod::Meeting ? $round->getDerivedFrom() : $round;
+
+        if ($source === null) {
+            return [];
+        }
+
+        $rows = $this->em->createQuery(
+            'SELECT IDENTITY(ri.image) AS campaignImageId, j.username AS juror, v.score AS score, v.comment AS comment
+             FROM ' . Vote::class . ' v
+             JOIN v.image ri
+             JOIN v.juror j
+             WHERE ri.round = :round AND v.comment IS NOT NULL
+             ORDER BY v.updatedAt ASC'
+        )->setParameter('round', $source)->getArrayResult();
+
+        $comments = [];
 
         foreach ($rows as $row) {
-            $results[] = [
-                'position' => $position++,
-                'roundImageId' => (int) $row['roundImageId'],
-                'pageId' => (int) $row['pageId'],
-                'title' => $row['title'],
-                'descriptionUrl' => $row['descriptionUrl'],
-                'thumbUrl' => $row['thumbUrl'],
-                'uploader' => $row['uploader'],
-                'width' => (int) $row['width'],
-                'height' => (int) $row['height'],
-                'isDisqualified' => (bool) $row['isDisqualified'],
-                'disqualificationReason' => $row['disqualificationReason'],
-                'voteCount' => (int) $row['voteCount'],
-                'averageScore' => $row['averageScore'] !== null ? round((float) $row['averageScore'], 3) : null,
-                'totalScore' => $row['totalScore'] !== null ? (int) $row['totalScore'] : 0,
+            $comments[(int) $row['campaignImageId']][] = [
+                'juror' => (string) $row['juror'],
+                'score' => (int) $row['score'],
+                'comment' => (string) $row['comment'],
             ];
         }
 
-        return $results;
+        return $comments;
     }
 
-    private function voteCount(Round $round): int
+    public function voteCount(Round $round): int
     {
         return (int) $this->em->createQuery(
             'SELECT COUNT(v.id)

@@ -766,7 +766,9 @@ class RoundActions
         }
 
         $out = fopen('php://temp', 'r+');
-        fputcsv($out, ['position', 'title', 'uploader', 'votes', 'average', 'total', 'resolution', 'url'], escape: '');
+        // Comments last, so the columns a spreadsheet sorts on stay where
+        // they were; one cell per image, each remark prefixed with its juror.
+        fputcsv($out, ['position', 'title', 'uploader', 'votes', 'average', 'total', 'resolution', 'url', 'comments'], escape: '');
 
         foreach ($results as $row) {
             fputcsv($out, [
@@ -778,6 +780,10 @@ class RoundActions
                 $row['totalScore'],
                 $row['width'] . 'x' . $row['height'],
                 $row['descriptionUrl'],
+                implode("\n", array_map(
+                    static fn (array $c): string => $c['juror'] . ': ' . $c['comment'],
+                    $row['comments'],
+                )),
             ], escape: '');
         }
 

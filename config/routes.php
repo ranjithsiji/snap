@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use JuryTool\Action\Admin\CampaignActions;
+use JuryTool\Action\ReportActions;
 use JuryTool\Action\Admin\CommonsActions;
 use JuryTool\Action\Admin\ImageReviewActions;
 use JuryTool\Action\Admin\ProjectActions;
@@ -51,6 +52,10 @@ return function (App $app): void {
         $api->get('/auth/wikimedia', [AuthActions::class, 'oauthStart']);
         $api->get('/auth/callback', [AuthActions::class, 'oauthCallback']);
 
+        // Published results reports: public by design, no sign-in needed.
+        $api->get('/public/reports', [ReportActions::class, 'index']);
+        $api->get('/public/reports/{slug}', [ReportActions::class, 'show']);
+
         // --- Juror ----------------------------------------------------
         $api->group('', function (RouteCollectorProxy $jury) use ($access): void {
             $jury->get('/my/rounds', [JuryActions::class, 'myRounds']);
@@ -62,6 +67,7 @@ return function (App $app): void {
             $jury->post('/my/images/{imageId}/vote', [JuryActions::class, 'vote']);
             $jury->post('/my/images/{imageId}/skip', [JuryActions::class, 'skip']);
             $jury->post('/my/images/{imageId}/favorite', [JuryActions::class, 'favorite']);
+            $jury->post('/my/images/{imageId}/comment', [JuryActions::class, 'comment']);
             $jury->post('/my/images/{imageId}/flag', [JuryActions::class, 'flag']);
             $jury->delete('/my/images/{imageId}/flag', [JuryActions::class, 'unflag']);
 
@@ -110,6 +116,9 @@ return function (App $app): void {
             $org->put('/campaigns/{id}/participants', [CampaignActions::class, 'setParticipants']);
             $org->get('/campaigns/{id}', [CampaignActions::class, 'show']);
             $org->patch('/campaigns/{id}', [CampaignActions::class, 'update']);
+            $org->get('/campaigns/{id}/report', [ReportActions::class, 'status']);
+            $org->post('/campaigns/{id}/report', [ReportActions::class, 'publish']);
+            $org->delete('/campaigns/{id}/report', [ReportActions::class, 'unpublish']);
 
             $org->post('/campaigns/{campaignId}/rounds', [RoundActions::class, 'create']);
             $org->get('/rounds/{id}', [RoundActions::class, 'show']);

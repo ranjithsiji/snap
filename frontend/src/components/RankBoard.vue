@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { CdxButton, CdxIcon, CdxMessage, CdxProgressBar, CdxTextInput } from '@wikimedia/codex'
+import { CdxButton, CdxIcon, CdxMessage, CdxProgressBar, CdxTextArea, CdxTextInput } from '@wikimedia/codex'
 import { cdxIconCollapse, cdxIconExpand, cdxIconNext, cdxIconPrevious } from '@wikimedia/codex-icons'
 import Sortable from 'sortablejs'
 import { api } from '@/api'
@@ -27,6 +27,17 @@ const emit = defineEmits(['submitted'])
 
 /** Local copy carrying each image's typed rank. */
 const entries = ref([])
+
+// The juror's note on an image, by image id. Held apart from entries,
+// which are rebuilt on every reorder, and sent with the ranking: only the
+// images whose note was touched, so an untouched one keeps what it had.
+const comments = ref({})
+const touchedComments = ref(new Set())
+
+function setComment(imageId, text) {
+  comments.value = { ...comments.value, [imageId]: text }
+  touchedComments.value.add(imageId)
+}
 const busy = ref(false)
 const error = ref(null)
 const done = ref(false)
@@ -315,7 +326,10 @@ async function submit() {
       .sort((a, b) => Number(a.rank) - Number(b.rank))
       .map((entry) => entry.image.id)
 
-    await api.post(`/my/rounds/${props.roundId}/rank`, { order })
+    const notes = {}
+    for (const id of touchedComments.value) notes[id] = comments.value[id] ?? ''
+
+    await api.post(`/my/rounds/${props.roundId}/rank`, { order, comments: notes })
 
     done.value = true
     emit('submitted')
@@ -515,6 +529,17 @@ onUnmounted(() => {
           @keydown.enter="commitRank(lightbox.id)"
           @blur="commitRank(lightbox.id)"
         />
+
+        <h3 class="vote-section">Your comment</h3>
+        <CdxTextArea
+          :model-value="comments[lightbox.id] ?? ''"
+          rows="3"
+          placeholder="Optional — why it ranks where it does"
+          :aria-label="`Your comment on ${lightbox.name ?? 'this image'}`"
+          @click.stop
+          @update:model-value="setComment(lightbox.id, $event)"
+        />
+        <p class="muted vote-comment-hint">Saved with your ranking and shown to the organizers.</p>
       </template>
 
       <div class="row lightbox-panel-nav">

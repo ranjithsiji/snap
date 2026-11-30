@@ -111,6 +111,41 @@ const backdropLabel = computed(
 
 const current = computed(() => images.value[0] ?? null)
 
+// --- Comment ------------------------------------------------------------
+// An optional note on the verdict, sent with the vote. On an image already
+// judged (opened from the gallery) it is the saved comment, edited and
+// saved on its own. Organizers see comments in the results, and the
+// public report shows them if the organizers choose.
+const comment = ref('')
+const commentBusy = ref(false)
+const commentSaved = ref(false)
+
+watch(
+  () => current.value?.id,
+  () => {
+    comment.value = current.value?.comment ?? ''
+    commentSaved.value = false
+  },
+  { immediate: true },
+)
+
+async function saveComment() {
+  if (!current.value) return
+  commentBusy.value = true
+  error.value = null
+
+  try {
+    const data = await api.post(`/my/images/${current.value.id}/comment`, { comment: comment.value })
+    current.value.comment = data.comment
+    comment.value = data.comment ?? ''
+    commentSaved.value = true
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    commentBusy.value = false
+  }
+}
+
 /**
  * The open image's description, read from Commons by the browser.
  *
@@ -242,7 +277,9 @@ async function vote(score) {
   pendingScore.value = score
 
   try {
-    const data = await api.post(`/my/images/${current.value.id}/vote`, { score })
+    const body = { score }
+    if (comment.value.trim() !== '') body.comment = comment.value
+    const data = await api.post(`/my/images/${current.value.id}/vote`, body)
     if (data.statistics) stats.value = data.statistics
 
     remaining.value = Math.max(0, remaining.value - 1)
@@ -676,6 +713,22 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             </div>
           </dl>
         </template>
+
+        <h3 class="vote-section">Your comment</h3>
+        <CdxTextArea
+          v-model="comment"
+          rows="3"
+          :placeholder="alreadyJudged !== null ? 'Add a note on your verdict…' : 'Optional — sent with your vote'"
+          aria-label="Your comment on this image"
+          @input="commentSaved = false"
+        />
+        <div v-if="alreadyJudged !== null" class="row vote-comment-actions">
+          <CdxButton :disabled="commentBusy || comment === (current.comment ?? '')" @click="saveComment">
+            Save comment
+          </CdxButton>
+          <span v-if="commentSaved" class="muted">Saved.</span>
+        </div>
+        <p v-else class="muted vote-comment-hint">Shown to the organizers with your vote.</p>
 
         <template v-if="stats">
           <h3 class="vote-section">Your statistics</h3>

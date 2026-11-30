@@ -80,6 +80,23 @@ the jury tool most Wiki Loves campaigns use today. Read from its endpoint
 modules (`admin_endpoints.py`, `juror_endpoints.py`, `public_endpoints.py`),
 its data model (`rdb.py`) and its `TODO.md`.
 
+## Feature by feature
+
+What Montage offers that this project did not have when it was read, and
+where each stands now.
+
+| Feature | In Montage | Here | Status |
+|---|---|---|---|
+| Juror flags an ineligible image, with a reason; organizers review them | `POST /juror/round/<id>/<entry>/flag`, `GET /admin/round/<id>/flags` | Flag button on the voting screen; Flagged tab in the round's Image review panel | Done |
+| Disqualify or requalify one image by hand, and list the disqualified | `/<entry>/disqualify`, `/requalify`, `/disqualified` | Image review panel: Disqualified tab and search by file name; the rules leave a manual decision alone | Done |
+| Disqualify by file type | `dq_by_filetype`, `allowed_filetypes` | Round file setting, JPEG, PNG, TIFF and WebP by default | Done |
+| Public results report for a finished campaign, published and unpublished by its organizers | `publish_report`, public `/campaign/<id>` | Public page at `/results/<campaign>`, with an index at `/results`: a stored snapshot, published from the campaign page, juror comments optional | Done |
+| Juror comments on votes and ranks | `review` on votes | Comment box on the voting screen and the ranking board; shown in results and the CSV | Done |
+| Translations | vue-i18n, 28 languages via translatewiki.net | English only, strings in the templates | Not yet |
+| A campaign's own audit log | `GET /admin/campaign/<id>/audit` | One admin-only log for the whole tool | Not yet |
+| Look up a file by name | public `/entry/<filename>` | — | Not yet |
+| CSV import with metadata, active-user list, frontend error log | `gistcsv` import, `/maintainer/active_users`, `/logs/feel` | File-list URL covers the import; the rest is not needed | Skipped |
+
 ## Where the designs agree
 
 **Rounds with a voting method.** Montage's `vote_method` (yes/no, rating,
@@ -134,18 +151,17 @@ skips it, so re-saving the file settings cannot undo it.
   `/disqualified`), with a search by file name.
 - **Disqualify by file type** (`dq_by_filetype`, `allowed_filetypes`),
   defaulting here to JPEG, PNG, TIFF and WebP.
+- **Public results report** (`publish_report`): a page anyone can read,
+  with the winners, juror comments if the organizers choose, each round's
+  figures, and who ran and judged the campaign. Montage also stores a
+  summary at publish time (`RoundResultsSummary`); here too it is a
+  snapshot, so reopening a round later does not rewrite the public record.
+- **Juror comments** (`review`) on yes/no, rating and rank votes.
 
 ## Ideas worth taking from Montage
 
 Not implemented here yet:
 
-- **Public results report** (`publish_report`, public `/campaign/<id>`):
-  once a campaign is finished, a page anyone can read — campaign details,
-  winners with juror ranks and comments, and each round's dates, entries,
-  jurors, votes and quorum — published and unpublished by its organizers.
-- **Juror comments on votes** (`review`): a short reason attached to a vote
-  or a rank. The API here already accepts `comment` on yes/no and rating
-  votes, but no screen offers it and ranking votes take none.
 - **Translations** (vue-i18n, 28 languages via translatewiki.net). Every
   string here is in English inside the templates.
 - **A campaign's own audit log** (`/admin/campaign/<id>/audit`) for its

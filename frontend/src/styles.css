@@ -2530,3 +2530,36 @@ body {
   color: var(--accent-amber-fg, #8f5a00);
   background-color: var(--accent-amber-bg, #fff4dc) !important;
 }
+
+/* The voting panel's optional comment. */
+.vote-comment-actions {
+  gap: var(--spacing-50);
+  margin-top: var(--spacing-50);
+}
+
+.vote-comment-hint {
+  margin: var(--spacing-25) 0 0;
+  font-size: var(--font-size-x-small);
+}
+
+/* Juror comments on the organizer's results. */
+.result-comments {
+  margin-top: var(--spacing-25);
+  font-size: var(--font-size-x-small);
+}
+
+.result-comments summary {
+  cursor: pointer;
+  color: var(--color-progressive);
+}
+
+.result-comments p {
+  margin: var(--spacing-25) 0 0;
+}
+
+.result-comment-list {
+  margin: var(--spacing-25) 0 0;
+  padding-left: var(--spacing-100);
+  font-size: var(--font-size-x-small);
+  color: var(--color-subtle);
+}

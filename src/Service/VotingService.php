@@ -32,8 +32,18 @@ class VotingService
      * @throws DomainException when the round is closed, the juror is not on
      *                         the roster, or the score is out of range.
      */
-    public function castVote(RoundImage $image, User $user, int $score, ?string $comment = null): Vote
-    {
+    /**
+     * @param bool $setComment Whether this call carries a comment at all. A
+     *        vote changed from a gallery tile sends none, and must not wipe
+     *        the one written when the image was judged.
+     */
+    public function castVote(
+        RoundImage $image,
+        User $user,
+        int $score,
+        ?string $comment = null,
+        bool $setComment = true,
+    ): Vote {
         $round = $image->getRound();
 
         if (!$round->acceptsVotes()) {
@@ -58,7 +68,11 @@ class VotingService
 
         if ($existing !== null) {
             $existing->setScore($score);
-            $existing->setComment($comment);
+
+            if ($setComment) {
+                $existing->setComment($comment);
+            }
+
             $this->em->flush();
 
             return $existing;
@@ -81,9 +95,12 @@ class VotingService
      * them individually would leave the set briefly inconsistent.
      *
      * @param list<int> $orderedImageIds Image ids, best first.
+     * @param array<int, string|null> $comments Image id => the juror's note on
+     *        that image. Only the images named are touched; an image left out
+     *        keeps whatever comment it had.
      * @return list<Vote>
      */
-    public function submitRanking(Round $round, User $user, array $orderedImageIds): array
+    public function submitRanking(Round $round, User $user, array $orderedImageIds, array $comments = []): array
     {
         if ($round->getVotingMethod() !== VotingMethod::RankOrder) {
             throw new DomainException('This round does not use rank ordering.');
@@ -126,12 +143,17 @@ class VotingService
 
             if ($existing !== null) {
                 $existing->setScore($position);
-                $votes[] = $existing;
+                $vote = $existing;
             } else {
                 $vote = new Vote($image, $juror, $position);
                 $this->em->persist($vote);
-                $votes[] = $vote;
             }
+
+            if (array_key_exists($imageId, $comments)) {
+                $vote->setComment($comments[$imageId]);
+            }
+
+            $votes[] = $vote;
 
             $position++;
         }
@@ -139,6 +161,31 @@ class VotingService
         $this->em->flush();
 
         return $votes;
+    }
+
+    /**
+     * Adds, changes or clears this juror's comment on a vote they already
+     * cast — a remark thought of after the verdict, or on a rank.
+     */
+    public function setComment(RoundImage $image, User $user, ?string $comment): Vote
+    {
+        $round = $image->getRound();
+
+        if (!$round->acceptsVotes()) {
+            throw new DomainException('This round is not accepting votes, so comments can no longer be changed.');
+        }
+
+        $juror = $this->resolveJuror($round, $user);
+        $vote = $this->em->getRepository(Vote::class)->findOneBy(['image' => $image, 'juror' => $juror]);
+
+        if ($vote === null) {
+            throw new DomainException('Vote on the image first; a comment belongs to your vote.');
+        }
+
+        $vote->setComment($comment);
+        $this->em->flush();
+
+        return $vote;
     }
 
     /**
@@ -292,7 +339,7 @@ class VotingService
      * for the gallery view's Unrated / Selected / Rejected tabs.
      *
      * @param 'unrated'|'selected'|'rejected'|'favorites'|'all' $filter
-     * @return array{images: list<array{image: RoundImage, score: int|null, isFavorite: bool}>, total: int}
+     * @return array{images: list<array{image: RoundImage, score: int|null, comment: string|null, isFavorite: bool}>, total: int}
      */
     public function gallery(
         Round $round,
@@ -317,7 +364,7 @@ class VotingService
                 ->setParameter('round', $round)
                 ->setParameter('juror', $juror);
 
-            $qb->select($counting ? 'COUNT(ri.id)' : 'ri, ci, mine.score AS score');
+            $qb->select($counting ? 'COUNT(ri.id)' : 'ri, ci, mine.score AS score, mine.comment AS comment');
 
             if (!$counting) {
                 $qb->join('ri.image', 'ci')->orderBy('ri.id', 'ASC');
@@ -356,6 +403,7 @@ class VotingService
             $images[] = [
                 'image' => $image,
                 'score' => isset($row['score']) ? (int) $row['score'] : null,
+                'comment' => $row['comment'] ?? null,
                 'isFavorite' => isset($favorites[(int) $image->getId()]),
             ];
         }

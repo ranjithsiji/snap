@@ -138,6 +138,12 @@ const problems = [
           </li>
         </ol>
 
+        <p>
+          Add an optional <strong>comment</strong> in the panel beside the image — a few words on why. It
+          is sent with your vote and shown to the organizers; they may include it on the public results
+          page. On an image you already judged, edit the comment and choose <em>Save comment</em>.
+        </p>
+
         <h3>Keyboard shortcuts</h3>
         <div class="table-scroll card help-table">
           <table>
@@ -180,7 +186,10 @@ const problems = [
           <li>Or <strong>type a rank</strong> on an image to send it straight to that position, even on another page.</li>
           <li><strong>Rearrange</strong> renumbers the whole set cleanly after you have moved things around.</li>
         </ul>
-        <p class="muted">Two images can never share a rank. Snap confirms when your ranking has been saved.</p>
+        <p class="muted">
+          Two images can never share a rank. Open an image to add a comment on why it ranks where it does;
+          comments are saved with your ranking. Snap confirms when the ranking has been saved.
+        </p>
       </section>
 
       <!-- Meeting -->
@@ -250,8 +259,8 @@ const problems = [
 
         <h3>After finalizing</h3>
         <dl class="help-defs">
-          <div><dt>View results</dt><dd>The round’s images in result order, with vote counts and averages.</dd></div>
-          <div><dt>Download results / entries</dt><dd>The results as CSV, or the list of entries as plain text.</dd></div>
+          <div><dt>View results</dt><dd>The round’s images in result order, with vote counts, averages and the jurors’ comments. A jury meeting’s results are in the order the panel agreed.</dd></div>
+          <div><dt>Download results / entries</dt><dd>The results as CSV, comments included, or the list of entries as plain text.</dd></div>
           <div><dt>Create next round</dt><dd>Carry forward the images that met your criteria — a minimum number of accept votes, a minimum average score, or the top N. The dialog shows how many images qualify before you create it.</dd></div>
           <div><dt>Open jury meeting</dt><dd>Start the final meeting from this round, optionally discussing only the top N.</dd></div>
           <div><dt>Winners wikitext</dt><dd>Enter the number of winners to download a ready-made Commons gallery, with captions from each file’s description. A file without a description gets a visible placeholder to fill in.</dd></div>
@@ -278,6 +287,20 @@ const problems = [
             these lists to disqualify the organizing team’s own uploads, when their file settings ask for it.
           </li>
         </ol>
+        <h3>Publishing the results</h3>
+        <p>
+          Once a round is finalized, the <strong>Public results</strong> panel on the campaign page publishes a
+          results page anyone can read at <code>/results/&lt;url-name&gt;</code>, listed under
+          <RouterLink :to="{ name: 'public-reports' }">Results</RouterLink>. It shows the winners from the last
+          finalized round — normally the jury meeting — with their captions from Commons, each round’s
+          figures, and who organized and judged the campaign. Choose how many winners to show and whether to
+          include the jurors’ comments.
+        </p>
+        <p class="muted">
+          The page is a snapshot: it does not change when the rounds do. <em>Republish</em> rebuilds it from the
+          rounds as they are now, and <em>Unpublish</em> takes it down.
+        </p>
+
         <h3>Archiving</h3>
         <p>
           When a campaign is over, choose <strong>Archive</strong> on its page. It and its rounds move to the

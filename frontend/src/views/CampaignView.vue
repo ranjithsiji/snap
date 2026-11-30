@@ -19,6 +19,7 @@ import {
   cdxIconUserGroup,
 } from '@wikimedia/codex-icons'
 import CommonsChipInput from '@/components/CommonsChipInput.vue'
+import ReportPublisher from '@/components/ReportPublisher.vue'
 import { api } from '@/api'
 import { formatDeadline, formatNumber } from '@/format'
 
@@ -262,6 +263,8 @@ async function reimport() {
       </div>
 
       <div>
+        <ReportPublisher :campaign-id="campaign.id" />
+
         <h2 class="section-title">Campaign participants</h2>
         <p class="muted" style="margin-top: 0; font-size: 0.875rem">
           Uploads by these users can be disqualified automatically, per each round's file settings.

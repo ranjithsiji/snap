@@ -87,9 +87,16 @@ class Vote
         return $this->comment;
     }
 
+    /** Long enough for a reasoned note; a comment is not an essay. */
+    public const MAX_COMMENT_LENGTH = 2000;
+
+    /** Trimmed; an empty comment is no comment. */
     public function setComment(?string $comment): void
     {
-        $this->comment = $comment;
+        $comment = $comment !== null ? trim($comment) : null;
+        $this->comment = $comment === null || $comment === ''
+            ? null
+            : mb_substr($comment, 0, self::MAX_COMMENT_LENGTH);
         $this->updatedAt = new DateTimeImmutable();
     }
 

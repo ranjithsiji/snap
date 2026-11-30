@@ -146,6 +146,11 @@ function download(format) {
           </figcaption>
 
           <p v-if="row.isDisqualified" class="result-dq">{{ row.disqualificationReason }}</p>
+
+          <details v-if="row.comments?.length" class="result-comments">
+            <summary>{{ row.comments.length }} comment(s)</summary>
+            <p v-for="(c, i) in row.comments" :key="i"><strong>{{ c.juror }}</strong>: {{ c.comment }}</p>
+          </details>
         </figure>
       </div>
     </template>
@@ -170,6 +175,9 @@ function download(format) {
             <td>
               <a :href="row.descriptionUrl" target="_blank" rel="noopener">{{ row.title }}</a>
               <span v-if="row.isDisqualified" class="muted"> — {{ row.disqualificationReason }}</span>
+              <ul v-if="row.comments?.length" class="result-comment-list">
+                <li v-for="(c, i) in row.comments" :key="i"><strong>{{ c.juror }}</strong>: {{ c.comment }}</li>
+              </ul>
             </td>
             <td>{{ row.uploader ?? '—' }}</td>
             <td>{{ row.voteCount }}</td>

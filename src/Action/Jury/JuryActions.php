@@ -203,6 +203,7 @@ class JuryActions
             $user,
             Json::int($body, 'score'),
             Json::optionalString($body, 'comment'),
+            setComment: array_key_exists('comment', $body),
         );
 
         $round = $image->getRound();
@@ -247,6 +248,7 @@ class JuryActions
             'images' => array_map(
                 static fn (array $row): array => Presenter::imageForJuror($row['image']) + [
                     'score' => $row['score'],
+                    'comment' => $row['comment'],
                     'isFavorite' => $row['isFavorite'],
                 ],
                 $page['images'],
@@ -310,6 +312,18 @@ class JuryActions
         return Json::write($response, ['ok' => true, 'myFlag' => null]);
     }
 
+    /** Adds, changes or clears the comment on a vote already cast. */
+    public function comment(Request $request, Response $response, array $args): Response
+    {
+        $user = $this->user($request);
+        $image = $this->findImage($args['imageId']);
+        $body = Json::body($request);
+
+        $vote = $this->voting->setComment($image, $user, is_string($body['comment'] ?? null) ? $body['comment'] : null);
+
+        return Json::write($response, ['comment' => $vote->getComment()]);
+    }
+
     /** Votes this juror already cast, so they can revise them. */
     public function previousVotes(Request $request, Response $response, array $args): Response
     {
@@ -349,10 +363,20 @@ class JuryActions
             throw DomainException::badRequest("Field 'order' must be a non-empty list of image ids.");
         }
 
+        // Optional notes on individual images, keyed by image id.
+        $comments = [];
+
+        if (isset($body['comments']) && is_array($body['comments'])) {
+            foreach ($body['comments'] as $imageId => $comment) {
+                $comments[(int) $imageId] = is_string($comment) ? $comment : null;
+            }
+        }
+
         $votes = $this->voting->submitRanking(
             $round,
             $user,
             array_map(static fn ($id): int => (int) $id, array_values($order)),
+            $comments,
         );
 
         return Json::write($response, ['ranked' => count($votes)]);

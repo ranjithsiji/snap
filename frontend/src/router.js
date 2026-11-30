@@ -21,6 +21,16 @@ const routes = [
   // where the Toolforge tool listing points.
   // Public, like About: a juror should be able to read how judging works
   // before they have signed in for the first time.
+  // Published results are public: the point of a results page is that
+  // anyone can read it.
+  { path: '/results', name: 'public-reports', component: () => import('@/views/PublicReportsView.vue'), meta: { public: true } },
+  {
+    path: '/results/:slug',
+    name: 'public-report',
+    component: () => import('@/views/PublicReportView.vue'),
+    props: true,
+    meta: { public: true },
+  },
   { path: '/help', name: 'help', component: () => import('@/views/HelpView.vue'), meta: { public: true } },
   { path: '/about', name: 'about', component: () => import('@/views/AboutView.vue'), meta: { public: true } },
 
