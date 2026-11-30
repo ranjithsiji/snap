@@ -93,8 +93,28 @@ class ReplicaImageUrlTest extends TestCase
         $thumb = 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Example.jpg/640px-Example.jpg';
 
         $this->assertSame(
-            'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Example.jpg/480px-Example.jpg',
+            'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Example.jpg/500px-Example.jpg',
             Presenter::resizeThumb($thumb, 480),
         );
+    }
+
+    /**
+     * upload.wikimedia.org answers 400 for any width outside its standard
+     * set rather than scaling, so a direct URL must name one of them.
+     * Checked against a live file: 240, 450, 480 and 640 failed; these
+     * did not.
+     */
+    #[Test]
+    public function a_direct_thumb_is_rounded_up_to_a_width_commons_serves(): void
+    {
+        $thumb = 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Example.jpg/1280px-Example.jpg';
+
+        foreach ([240 => 250, 450 => 500, 640 => 960, 1920 => 1920, 4000 => 1920] as $asked => $served) {
+            $this->assertSame(
+                "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Example.jpg/{$served}px-Example.jpg",
+                Presenter::resizeThumb($thumb, $asked),
+                "asked for {$asked}px",
+            );
+        }
     }
 }

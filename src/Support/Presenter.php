@@ -245,12 +245,32 @@ final class Presenter
     }
 
     /**
+     * The thumbnail widths Wikimedia serves. Any other width now gets a
+     * 400 from upload.wikimedia.org instead of a scaled image — checked
+     * against a live file: 240, 450, 480 and 640 all fail while these
+     * succeed — so a request is rounded up to the next of these.
+     */
+    public const THUMB_WIDTHS = [120, 250, 330, 500, 960, 1280, 1920];
+
+    public static function thumbWidth(int $width): int
+    {
+        foreach (self::THUMB_WIDTHS as $allowed) {
+            if ($allowed >= $width) {
+                return $allowed;
+            }
+        }
+
+        return self::THUMB_WIDTHS[array_key_last(self::THUMB_WIDTHS)];
+    }
+
+    /**
      * Rewrites a Commons thumbnail URL to a different width.
      *
      * Images are never copied into this tool — only their URLs are stored,
-     * and browsers fetch them straight from Wikimedia's CDN. Commons serves
-     * any width from the same path, so a smaller thumbnail costs nothing to
-     * produce and lets a juror on a slow connection work comfortably.
+     * and browsers fetch them straight from Wikimedia's CDN. A smaller
+     * thumbnail costs nothing to produce and lets a juror on a slow
+     * connection work comfortably — but only at a width Commons serves, so
+     * the requested width is rounded up by thumbWidth().
      *
      * Two shapes reach here: the API path's real upload.wikimedia.org thumb
      * URL (.../thumb/x/xx/File.jpg/640px-File.jpg), and the replica path's
@@ -265,9 +285,13 @@ final class Presenter
             return null;
         }
 
+        // Special:FilePath rounds the width up to a served size itself.
         if (str_contains($thumbUrl, 'Special:FilePath')) {
             return preg_replace('#([?&])width=\d+#', "\$1width={$width}", $thumbUrl, 1) ?? $thumbUrl;
         }
+
+        // A direct thumbnail URL is not redirected: an unserved width is a 400.
+        $width = self::thumbWidth($width);
 
         return preg_replace('#/\d+px-#', "/{$width}px-", $thumbUrl, 1) ?? $thumbUrl;
     }
