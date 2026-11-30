@@ -23,6 +23,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_round_image_state', columns: ['round_id', 'is_disqualified'])]
 class RoundImage
 {
+    public const MANUAL_DISQUALIFIED = 'disqualified';
+    public const MANUAL_QUALIFIED = 'qualified';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
@@ -46,6 +49,22 @@ class RoundImage
 
     #[ORM\Column(name: 'disqualification_reason', type: 'string', length: 255, nullable: true)]
     private ?string $disqualificationReason = null;
+
+    /**
+     * An organizer's own decision on this image, which the round's rules
+     * then leave alone: MANUAL_DISQUALIFIED or MANUAL_QUALIFIED, or null to
+     * follow the rules. Without it, the next settings save would re-run the
+     * rules and quietly undo the organizer — requalifying an image they
+     * had excluded for a copyright problem, say.
+     */
+    #[ORM\Column(name: 'manual_status', type: 'string', length: 16, nullable: true)]
+    private ?string $manualStatus = null;
+
+    #[ORM\Column(name: 'manual_by', type: 'string', length: 255, nullable: true)]
+    private ?string $manualBy = null;
+
+    #[ORM\Column(name: 'manual_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $manualAt = null;
 
     #[ORM\Column(name: 'added_at', type: 'datetime_immutable')]
     private DateTimeImmutable $addedAt;
@@ -157,6 +176,52 @@ class RoundImage
     {
         $this->isDisqualified = false;
         $this->disqualificationReason = null;
+    }
+
+    /** Disqualified by an organizer's decision, which the rules will not undo. */
+    public function disqualifyManually(string $reason, string $byUsername): void
+    {
+        $this->disqualify($reason);
+        $this->setManual(self::MANUAL_DISQUALIFIED, $byUsername);
+    }
+
+    /**
+     * Admitted by an organizer's decision, even where a rule would exclude
+     * it — an uploader who is also a juror but entered before joining the
+     * panel, say.
+     */
+    public function requalifyManually(string $byUsername): void
+    {
+        $this->requalify();
+        $this->setManual(self::MANUAL_QUALIFIED, $byUsername);
+    }
+
+    /** Whether an organizer decided this image's standing by hand. */
+    public function hasManualDecision(): bool
+    {
+        return $this->manualStatus !== null;
+    }
+
+    public function getManualStatus(): ?string
+    {
+        return $this->manualStatus;
+    }
+
+    public function getManualBy(): ?string
+    {
+        return $this->manualBy;
+    }
+
+    public function getManualAt(): ?DateTimeImmutable
+    {
+        return $this->manualAt;
+    }
+
+    private function setManual(string $status, string $byUsername): void
+    {
+        $this->manualStatus = $status;
+        $this->manualBy = $byUsername;
+        $this->manualAt = new DateTimeImmutable();
     }
 
     public function getAddedAt(): DateTimeImmutable

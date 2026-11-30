@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use JuryTool\Action\Admin\CampaignActions;
 use JuryTool\Action\Admin\CommonsActions;
+use JuryTool\Action\Admin\ImageReviewActions;
 use JuryTool\Action\Admin\ProjectActions;
 use JuryTool\Action\Admin\RoundActions;
 use JuryTool\Action\Admin\UserActions;
@@ -61,6 +62,8 @@ return function (App $app): void {
             $jury->post('/my/images/{imageId}/vote', [JuryActions::class, 'vote']);
             $jury->post('/my/images/{imageId}/skip', [JuryActions::class, 'skip']);
             $jury->post('/my/images/{imageId}/favorite', [JuryActions::class, 'favorite']);
+            $jury->post('/my/images/{imageId}/flag', [JuryActions::class, 'flag']);
+            $jury->delete('/my/images/{imageId}/flag', [JuryActions::class, 'unflag']);
 
             // Final jury meeting. Asynchronous by design: the panel usually
             // talks over a video call and records the outcome here.
@@ -122,6 +125,10 @@ return function (App $app): void {
             $org->get('/rounds/{id}/thresholds', [RoundActions::class, 'thresholds']);
             $org->post('/rounds/{id}/jurors/{jurorId}/replace', [RoundActions::class, 'replaceJuror']);
             $org->get('/rounds/{id}/images', [RoundActions::class, 'images']);
+            $org->get('/rounds/{id}/flags', [ImageReviewActions::class, 'flagged']);
+            $org->post('/rounds/{id}/images/{imageId}/disqualify', [ImageReviewActions::class, 'disqualify']);
+            $org->post('/rounds/{id}/images/{imageId}/requalify', [ImageReviewActions::class, 'requalify']);
+            $org->post('/rounds/{id}/images/{imageId}/flags/dismiss', [ImageReviewActions::class, 'dismissFlags']);
             $org->get('/rounds/{id}/results', [RoundActions::class, 'results']);
             $org->get('/rounds/{id}/export', [RoundActions::class, 'export']);
             $org->post('/rounds/{id}/derive/preview', [RoundActions::class, 'previewDerivation']);

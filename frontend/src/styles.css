@@ -2524,3 +2524,9 @@ body {
   text-transform: uppercase;
   color: var(--accent-fg, var(--color-subtle));
 }
+
+/* The voting stage's flag button, once this juror has flagged the image. */
+.stage-tool.is-flagged {
+  color: var(--accent-amber-fg, #8f5a00);
+  background-color: var(--accent-amber-bg, #fff4dc) !important;
+}

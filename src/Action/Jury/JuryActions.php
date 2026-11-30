@@ -12,6 +12,7 @@ use JuryTool\Domain\Entity\User;
 use JuryTool\Domain\Enum\RoundState;
 use JuryTool\Domain\Enum\VotingMethod;
 use JuryTool\Middleware\AuthenticationMiddleware;
+use JuryTool\Service\ImageReviewService;
 use JuryTool\Service\StatisticsService;
 use JuryTool\Service\VotingService;
 use JuryTool\Support\DomainException;
@@ -30,6 +31,7 @@ class JuryActions
         private readonly EntityManagerInterface $em,
         private readonly VotingService $voting,
         private readonly StatisticsService $statistics,
+        private readonly ImageReviewService $review,
     ) {
     }
 
@@ -161,9 +163,19 @@ class JuryActions
         // images still come straight from Wikimedia, just at a lower width.
         $lowBandwidth = filter_var($query['lowBandwidth'] ?? false, FILTER_VALIDATE_BOOL);
 
+        // So the flag button shows whether this juror already reported the
+        // image, when it comes round again after a skip.
+        $flags = $this->review->openFlagsBy(
+            $round,
+            $user,
+            array_map(static fn (RoundImage $i): int => (int) $i->getId(), $images),
+        );
+
         return Json::write($response, [
             'images' => array_map(
-                static fn (RoundImage $i): array => Presenter::imageForJuror($i, $lowBandwidth),
+                static fn (RoundImage $i): array => Presenter::imageForJuror($i, $lowBandwidth) + [
+                    'myFlag' => $flags[(int) $i->getId()] ?? null,
+                ],
                 $images,
             ),
             'exhausted' => $images === [],
@@ -271,6 +283,31 @@ class JuryActions
         $this->voting->setFavorite($image, $user, $favorite);
 
         return Json::write($response, ['ok' => true, 'isFavorite' => $favorite]);
+    }
+
+    /**
+     * Reports an image as ineligible — a copyright problem, the wrong
+     * contest, a duplicate — for an organizer to decide on.
+     */
+    public function flag(Request $request, Response $response, array $args): Response
+    {
+        $user = $this->user($request);
+        $image = $this->findImage($args['imageId']);
+
+        $flag = $this->review->flag($image, $user, Json::requireString(Json::body($request), 'reason'));
+
+        return Json::write($response, ['ok' => true, 'myFlag' => $flag->getReason()]);
+    }
+
+    /** Withdraws this juror's flag while an organizer has not yet acted on it. */
+    public function unflag(Request $request, Response $response, array $args): Response
+    {
+        $user = $this->user($request);
+        $image = $this->findImage($args['imageId']);
+
+        $this->review->unflag($image, $user);
+
+        return Json::write($response, ['ok' => true, 'myFlag' => null]);
     }
 
     /** Votes this juror already cast, so they can revise them. */

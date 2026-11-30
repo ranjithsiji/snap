@@ -39,6 +39,19 @@ const votingMethods = [
   { label: 'Ranking', value: 'rank' },
 ]
 
+// The image formats offered for the file-type rule, mirroring
+// RoundFileSettings::KNOWN_FILE_TYPES on the server.
+const fileTypes = [
+  { value: 'jpeg', label: 'JPEG' },
+  { value: 'png', label: 'PNG' },
+  { value: 'tiff', label: 'TIFF' },
+  { value: 'webp', label: 'WebP' },
+  { value: 'gif', label: 'GIF' },
+  { value: 'svg+xml', label: 'SVG' },
+  { value: 'heic', label: 'HEIC' },
+  { value: 'avif', label: 'AVIF' },
+]
+
 const form = ref({
   name: 'Round 1',
   votingDeadline: '',
@@ -59,6 +72,8 @@ const form = ref({
     disqualifyByUploadDate: false,
     uploadDateFrom: '',
     uploadDateTo: '',
+    disqualifyByFileType: false,
+    allowedFileTypes: ['jpeg', 'png', 'tiff', 'webp'],
     disqualifyCoordinators: false,
     disqualifyMaintainers: false,
     disqualifyOrganizers: false,
@@ -269,6 +284,9 @@ async function submit() {
           <CdxCheckbox v-model="form.fileSettings.disqualifyByUploadDate">
             Disqualify by upload date
           </CdxCheckbox>
+          <CdxCheckbox v-model="form.fileSettings.disqualifyByFileType">
+            Disqualify by file type
+          </CdxCheckbox>
           <CdxCheckbox v-model="form.fileSettings.disqualifyCoordinators">
             Disqualify coordinators
           </CdxCheckbox>
@@ -310,6 +328,25 @@ async function submit() {
             <CdxTextInput v-model="form.fileSettings.uploadDateTo" input-type="date" />
           </CdxField>
         </template>
+
+        <CdxField v-if="form.fileSettings.disqualifyByFileType" is-fieldset>
+          <template #label>Accepted file types</template>
+          <template #description>
+            Files of any other type are disqualified — SVG drawings or animated GIFs in a photo
+            contest, say. A file whose type Commons did not report is let through.
+          </template>
+          <div class="file-type-choices">
+            <CdxCheckbox
+              v-for="type in fileTypes"
+              :key="type.value"
+              v-model="form.fileSettings.allowedFileTypes"
+              :input-value="type.value"
+              inline
+            >
+              {{ type.label }}
+            </CdxCheckbox>
+          </div>
+        </CdxField>
       </div>
     </div>
 
@@ -321,3 +358,11 @@ async function submit() {
     </div>
   </form>
 </template>
+
+<style scoped>
+.file-type-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-25) var(--spacing-100);
+}
+</style>

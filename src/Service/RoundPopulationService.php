@@ -129,6 +129,13 @@ class RoundPopulationService
         $preserved = 0;
 
         foreach ($round->getImages() as $roundImage) {
+            // An organizer's own call on an image stands: the rules are a
+            // default, and the organizer overrode it for a reason.
+            if ($roundImage->hasManualDecision()) {
+                $preserved++;
+                continue;
+            }
+
             if ($roundImage->getVotes()->count() > 0) {
                 $preserved++;
                 continue;

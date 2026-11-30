@@ -20,6 +20,15 @@ class RoundFileSettings
     /** Default floor used when the resolution rule is switched on: 2 megapixels. */
     public const DEFAULT_MIN_RESOLUTION_PIXELS = 2_000_000;
 
+    /**
+     * Image subtypes (the part after "image/") a photo contest normally
+     * accepts. SVG drawings and GIF animations are left out by default.
+     */
+    public const DEFAULT_ALLOWED_FILE_TYPES = ['jpeg', 'png', 'tiff', 'webp'];
+
+    /** The subtypes offered as choices, in display order. */
+    public const KNOWN_FILE_TYPES = ['jpeg', 'png', 'tiff', 'webp', 'gif', 'svg+xml', 'heic', 'avif'];
+
     /** Exclude images uploaded by users who are jurors in this round. */
     #[ORM\Column(name: 'disqualify_jurors', type: 'boolean')]
     private bool $disqualifyJurors = false;
@@ -49,6 +58,18 @@ class RoundFileSettings
     private ?\DateTimeImmutable $uploadDateTo = null;
 
     /** Exclude uploads by campaign coordinators. */
+    /**
+     * Exclude files whose type is not in the allowed list. Defaults on
+     * existing rows come from the column defaults, so schema:update can
+     * add these to a populated table.
+     */
+    #[ORM\Column(name: 'disqualify_by_file_type', type: 'boolean', options: ['default' => false])]
+    private bool $disqualifyByFileType = false;
+
+    /** Comma-separated image subtypes, e.g. "jpeg,png". */
+    #[ORM\Column(name: 'allowed_file_types', type: 'string', length: 255, options: ['default' => 'jpeg,png,tiff,webp'])]
+    private string $allowedFileTypes = 'jpeg,png,tiff,webp';
+
     #[ORM\Column(name: 'disqualify_coordinators', type: 'boolean')]
     private bool $disqualifyCoordinators = false;
 
@@ -130,6 +151,44 @@ class RoundFileSettings
     public function setUploadDateTo(?\DateTimeImmutable $to): void
     {
         $this->uploadDateTo = $to;
+    }
+
+    public function disqualifiesByFileType(): bool
+    {
+        return $this->disqualifyByFileType;
+    }
+
+    public function setDisqualifyByFileType(bool $value): void
+    {
+        $this->disqualifyByFileType = $value;
+    }
+
+    /** @return list<string> */
+    public function getAllowedFileTypes(): array
+    {
+        return array_values(array_filter(explode(',', $this->allowedFileTypes)));
+    }
+
+    /**
+     * Keeps only subtypes that look like one ("jpeg", "svg+xml"), lowercased
+     * and without an "image/" prefix, so the list stays comparable with
+     * what Commons reports.
+     *
+     * @param list<string> $types
+     */
+    public function setAllowedFileTypes(array $types): void
+    {
+        $clean = [];
+
+        foreach ($types as $type) {
+            $type = strtolower(trim(preg_replace('#^image/#i', '', (string) $type) ?? ''));
+
+            if ($type !== '' && preg_match('/^[a-z0-9.+-]{1,40}$/', $type)) {
+                $clean[$type] = true;
+            }
+        }
+
+        $this->allowedFileTypes = substr(implode(',', array_keys($clean)), 0, 255);
     }
 
     public function disqualifiesJurors(): bool
@@ -243,6 +302,8 @@ class RoundFileSettings
         $this->disqualifyByUploadDate = $other->disqualifyByUploadDate;
         $this->uploadDateFrom = $other->uploadDateFrom;
         $this->uploadDateTo = $other->uploadDateTo;
+        $this->disqualifyByFileType = $other->disqualifyByFileType;
+        $this->allowedFileTypes = $other->allowedFileTypes;
         $this->disqualifyCoordinators = $other->disqualifyCoordinators;
         $this->disqualifyMaintainers = $other->disqualifyMaintainers;
         $this->disqualifyOrganizers = $other->disqualifyOrganizers;
@@ -257,6 +318,7 @@ class RoundFileSettings
     {
         return !$this->disqualifyByResolution
             && !$this->disqualifyByUploadDate
+            && !$this->disqualifyByFileType
             && !$this->disqualifyJurors
             && $this->disqualifiedParticipantRoles() === [];
     }

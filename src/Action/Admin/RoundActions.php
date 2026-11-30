@@ -617,15 +617,40 @@ class RoundActions
         $limit = min(500, max(1, (int) ($query['limit'] ?? 100)));
         $offset = max(0, (int) ($query['offset'] ?? 0));
 
-        $images = $this->em->getRepository(RoundImage::class)
-            ->findBy($criteria, ['id' => 'ASC'], $limit, $offset);
+        // A query builder rather than findBy, so an organizer can find one
+        // file by name — to disqualify it, say — among thousands.
+        $build = function () use ($round, $criteria, $query) {
+            $qb = $this->em->createQueryBuilder()
+                ->from(RoundImage::class, 'ri')
+                ->join('ri.image', 'ci')
+                ->where('ri.round = :round')
+                ->setParameter('round', $round);
 
-        $total = (int) $this->em->createQuery(
-            'SELECT COUNT(ri.id) FROM ' . RoundImage::class . ' ri WHERE ri.round = :round'
-            . (isset($criteria['isDisqualified']) ? ' AND ri.isDisqualified = :dq' : '')
-        )->setParameters($criteria + (isset($criteria['isDisqualified'])
-            ? ['dq' => $criteria['isDisqualified']]
-            : []))->getSingleScalarResult();
+            if (isset($criteria['isDisqualified'])) {
+                $qb->andWhere('ri.isDisqualified = :dq')->setParameter('dq', $criteria['isDisqualified']);
+            }
+
+            $search = trim((string) ($query['search'] ?? ''));
+
+            if ($search !== '') {
+                // Titles are stored with spaces, as Commons displays them;
+                // a name pasted from a URL has underscores instead.
+                $term = str_replace('_', ' ', preg_replace('/^File:/i', '', $search) ?? $search);
+                $qb->andWhere('ci.title LIKE :search')
+                    ->setParameter('search', '%' . addcslashes($term, '%_\\') . '%');
+            }
+
+            return $qb;
+        };
+
+        $images = $build()->select('ri', 'ci')
+            ->orderBy('ri.id', 'ASC')
+            ->setMaxResults($limit)
+            ->setFirstResult($offset)
+            ->getQuery()
+            ->getResult();
+
+        $total = (int) $build()->select('COUNT(ri.id)')->getQuery()->getSingleScalarResult();
 
         return Json::write($response, [
             'images' => array_map(
@@ -973,6 +998,7 @@ class RoundActions
         $settings->setDisqualifyJurors(Json::bool($fs, 'disqualifyJurors', $settings->disqualifiesJurors()));
         $settings->setDisqualifyByResolution(Json::bool($fs, 'disqualifyByResolution', $settings->disqualifiesByResolution()));
         $settings->setDisqualifyByUploadDate(Json::bool($fs, 'disqualifyByUploadDate', $settings->disqualifiesByUploadDate()));
+        $settings->setDisqualifyByFileType(Json::bool($fs, 'disqualifyByFileType', $settings->disqualifiesByFileType()));
         $settings->setDisqualifyCoordinators(Json::bool($fs, 'disqualifyCoordinators', $settings->disqualifiesCoordinators()));
         $settings->setDisqualifyMaintainers(Json::bool($fs, 'disqualifyMaintainers', $settings->disqualifiesMaintainers()));
         $settings->setDisqualifyOrganizers(Json::bool($fs, 'disqualifyOrganizers', $settings->disqualifiesOrganizers()));
@@ -993,6 +1019,20 @@ class RoundActions
 
         if (array_key_exists('uploadDateTo', $fs)) {
             $settings->setUploadDateTo(Json::date($fs, 'uploadDateTo'));
+        }
+
+        if (array_key_exists('allowedFileTypes', $fs)) {
+            if (!is_array($fs['allowedFileTypes'])) {
+                throw DomainException::badRequest('allowedFileTypes must be a list of file types.');
+            }
+
+            $settings->setAllowedFileTypes(array_map('strval', array_values($fs['allowedFileTypes'])));
+
+            // An empty list with the rule on would disqualify every file in
+            // the round, which is never what was meant.
+            if ($settings->disqualifiesByFileType() && $settings->getAllowedFileTypes() === []) {
+                throw DomainException::badRequest('Choose at least one accepted file type.');
+            }
         }
     }
 

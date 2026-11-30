@@ -129,6 +129,14 @@ class DisqualificationEvaluator
             }
         }
 
+        if ($settings->disqualifiesByFileType()) {
+            $reason = $this->fileTypeReason($image->getMimeType(), $settings->getAllowedFileTypes());
+
+            if ($reason !== null) {
+                return $reason;
+            }
+        }
+
         $uploader = $image->getUploader();
 
         if ($uploader === null) {
@@ -150,6 +158,37 @@ class DisqualificationEvaluator
         }
 
         return null;
+    }
+
+    /**
+     * Why a file's type is not accepted, or null if it is.
+     *
+     * A file with no recorded type is let through: the type comes from
+     * Commons at import, and a gap there says nothing about the file.
+     * Anything outside image/* (a video or PDF reaching the round through
+     * the Commons API) is never in the allowed list.
+     *
+     * @param list<string> $allowed
+     */
+    private function fileTypeReason(?string $mime, array $allowed): ?string
+    {
+        if ($mime === null || $mime === '') {
+            return null;
+        }
+
+        $mime = strtolower($mime);
+
+        if (!str_starts_with($mime, 'image/')) {
+            return sprintf('File type %s is not an image', $mime);
+        }
+
+        $subtype = substr($mime, strlen('image/'));
+
+        if (in_array($subtype, $allowed, true)) {
+            return null;
+        }
+
+        return sprintf('File type %s is not accepted', strtoupper(str_replace('+xml', '', $subtype)));
     }
 
     public function isDisqualified(CampaignImage $image): bool

@@ -130,6 +130,12 @@ const problems = [
             Star an image as a <strong>favourite</strong> to find it again quickly; favourites have their own
             tab in the gallery view.
           </li>
+          <li>
+            Something wrong with the image itself — a possible copyright violation, the wrong contest, a
+            duplicate, a watermark? Use the <strong>flag</strong> button above the image and say what is
+            wrong. A flag is not a vote: an organizer reviews it and decides whether the image stays. You
+            can change or withdraw your flag until they do.
+          </li>
         </ol>
 
         <h3>Keyboard shortcuts</h3>
@@ -211,7 +217,7 @@ const problems = [
           <div><dt>Quorum</dt><dd>How many jurors must see each image. Snap shares the images out so every one gets that many votes, with the load spread evenly. 0 means every juror sees every image.</dd></div>
           <div><dt>Voting deadline</dt><dd>Optional. Voting closes automatically when it passes.</dd></div>
           <div><dt>Directions</dt><dd>Shown to jurors at the top of the round.</dd></div>
-          <div><dt>File settings</dt><dd>Disqualify files below a resolution, outside an upload-date window, or uploaded by the campaign’s jurors, organizers, coordinators or maintainers; and choose what jurors are shown — filename, link, resolution, uploader.</dd></div>
+          <div><dt>File settings</dt><dd>Disqualify files below a resolution, outside an upload-date window, of a file type you have not accepted (SVG drawings or GIFs in a photo contest, say), or uploaded by the campaign’s jurors, organizers, coordinators or maintainers; and choose what jurors are shown — filename, link, resolution, uploader.</dd></div>
         </dl>
 
         <h3>Run it</h3>
@@ -224,6 +230,22 @@ const problems = [
         <p>
           The round page shows progress overall and per juror. If a juror cannot continue, use
           <strong>Replace</strong> beside their name to hand their seat, and the work already done, to someone else.
+        </p>
+
+        <h3>Review images</h3>
+        <p>
+          The <strong>Image review</strong> panel at the bottom of the round page is where single images are
+          dealt with by hand:
+        </p>
+        <ul>
+          <li><strong>Flagged</strong> — images jurors reported, with each juror’s reason. <em>Disqualify</em> the image, or <em>Keep it</em> to dismiss the flags.</li>
+          <li><strong>Disqualified</strong> — everything excluded and why, by a rule or by an organizer. <em>Requalify</em> brings an image back.</li>
+          <li><strong>Find an image</strong> — search the round by file name to disqualify or requalify any one file.</li>
+        </ul>
+        <p class="muted">
+          Your decision sticks: editing the round’s file settings re-runs the rules, but never on an image
+          you decided by hand. Votes on a disqualified image are kept but no longer count. Once a round is
+          finalized its images are read-only.
         </p>
 
         <h3>After finalizing</h3>

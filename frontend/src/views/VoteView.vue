@@ -3,8 +3,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   CdxButton,
+  CdxDialog,
+  CdxField,
   CdxIcon,
   CdxMessage,
+  CdxRadio,
+  CdxTextArea,
   CdxProgressBar,
   CdxTabs,
   CdxTab,
@@ -13,6 +17,7 @@ import {
   cdxIconCheck,
   cdxIconClose,
   cdxIconDownload,
+  cdxIconFlag,
   cdxIconHeart,
   cdxIconImage,
   cdxIconLink,
@@ -37,6 +42,7 @@ const images = ref([])
 const loading = ref(true)
 const busy = ref(false)
 const error = ref(null)
+const notice = ref(null)
 const exhausted = ref(false)
 
 // True only while a fresh queue is being fetched after the last image in
@@ -277,6 +283,74 @@ async function skip() {
   }
 }
 
+// --- Flagging --------------------------------------------------------
+// A flag reports that an image should not be in the round at all, which
+// is a different thing from judging it poorly: it goes to an organizer to
+// decide, and does not count as a vote.
+const flagReasons = [
+  'Possible copyright violation',
+  'Not eligible for this contest',
+  'Duplicate of another entry',
+  'Watermark, signature or border',
+]
+
+const flagOpen = ref(false)
+const flagChoice = ref(flagReasons[0])
+const flagOther = ref('')
+const flagBusy = ref(false)
+
+const flagReason = computed(() =>
+  flagChoice.value === 'other' ? flagOther.value.trim() : flagChoice.value,
+)
+
+function openFlag() {
+  const existing = current.value?.myFlag
+
+  if (existing && flagReasons.includes(existing)) {
+    flagChoice.value = existing
+    flagOther.value = ''
+  } else if (existing) {
+    flagChoice.value = 'other'
+    flagOther.value = existing
+  } else {
+    flagChoice.value = flagReasons[0]
+    flagOther.value = ''
+  }
+
+  flagOpen.value = true
+}
+
+async function submitFlag() {
+  if (!current.value || !flagReason.value) return
+  flagBusy.value = true
+
+  try {
+    const data = await api.post(`/my/images/${current.value.id}/flag`, { reason: flagReason.value })
+    current.value.myFlag = data.myFlag
+    flagOpen.value = false
+    notice.value = 'Thanks — an organizer will review this image. You can still vote on it or skip it.'
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    flagBusy.value = false
+  }
+}
+
+async function withdrawFlag() {
+  if (!current.value) return
+  flagBusy.value = true
+
+  try {
+    await api.delete(`/my/images/${current.value.id}/flag`)
+    current.value.myFlag = null
+    flagOpen.value = false
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    flagBusy.value = false
+  }
+}
+
 async function toggleFavorite() {
   if (!current.value) return
 
@@ -352,6 +426,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
     </div>
 
     <CdxMessage v-if="error" type="error">{{ error }}</CdxMessage>
+    <CdxMessage
+      v-if="notice"
+      type="success"
+      allow-user-dismiss
+      :dismiss-button-label="'Dismiss'"
+      @user-dismissed="notice = null"
+    >
+      {{ notice }}
+    </CdxMessage>
 
     <!-- Shown when this juror took over another juror's seat, so they know
          the inherited votes are now theirs to stand behind or change. -->
@@ -467,6 +550,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             @click="toggleFavorite"
           >
             <CdxIcon :icon="cdxIconHeart" />
+          </CdxButton>
+
+          <CdxButton
+            weight="quiet"
+            class="stage-tool"
+            :class="{ 'is-flagged': current.myFlag }"
+            :title="current.myFlag ? `You flagged this: ${current.myFlag}` : 'Report a problem with this image'"
+            :aria-label="current.myFlag ? 'Change or withdraw your flag' : 'Flag this image'"
+            @click="openFlag"
+          >
+            <CdxIcon :icon="cdxIconFlag" />
           </CdxButton>
         </div>
 
@@ -607,4 +701,53 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       </aside>
     </div>
   </template>
+
+  <CdxDialog
+    v-model:open="flagOpen"
+    title="Flag this image"
+    subtitle="Tell the organizers it should not be in this round"
+    :primary-action="{
+      label: current?.myFlag ? 'Update flag' : 'Flag image',
+      actionType: 'destructive',
+      disabled: flagBusy || !flagReason,
+    }"
+    :default-action="{ label: 'Cancel' }"
+    @primary="submitFlag"
+    @default="flagOpen = false"
+  >
+    <p class="muted" style="margin-top: 0">
+      A flag is not a vote. It asks an organizer to check whether the image belongs in the
+      contest at all; judge its quality with your vote as usual.
+    </p>
+
+    <CdxField is-fieldset>
+      <template #label>What is wrong?</template>
+      <CdxRadio
+        v-for="reason in flagReasons"
+        :key="reason"
+        v-model="flagChoice"
+        name="flag-reason"
+        :input-value="reason"
+      >
+        {{ reason }}
+      </CdxRadio>
+      <CdxRadio v-model="flagChoice" name="flag-reason" input-value="other">Something else</CdxRadio>
+    </CdxField>
+
+    <CdxField v-if="flagChoice === 'other'">
+      <template #label>Describe the problem</template>
+      <CdxTextArea v-model="flagOther" rows="3" placeholder="e.g. The same photo was entered under another name" />
+    </CdxField>
+
+    <CdxButton
+      v-if="current?.myFlag"
+      weight="quiet"
+      action="destructive"
+      :disabled="flagBusy"
+      style="margin-top: 0.75rem"
+      @click="withdrawFlag"
+    >
+      Withdraw my flag
+    </CdxButton>
+  </CdxDialog>
 </template>

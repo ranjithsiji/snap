@@ -144,6 +144,8 @@ final class Presenter
                 'disqualifyByUploadDate' => $settings->disqualifiesByUploadDate(),
                 'uploadDateFrom' => self::date($settings->getUploadDateFrom()),
                 'uploadDateTo' => self::date($settings->getUploadDateTo()),
+                'disqualifyByFileType' => $settings->disqualifiesByFileType(),
+                'allowedFileTypes' => $settings->getAllowedFileTypes(),
                 'disqualifyCoordinators' => $settings->disqualifiesCoordinators(),
                 'disqualifyMaintainers' => $settings->disqualifiesMaintainers(),
                 'disqualifyOrganizers' => $settings->disqualifiesOrganizers(),
@@ -170,6 +172,8 @@ final class Presenter
             'name' => $image->getDisplayName(),
             'fileUrl' => $image->getFileUrl(),
             'thumbUrl' => $image->getThumbUrl(),
+            // Small enough for a list row, such as the image review panel.
+            'tileUrl' => self::resizeThumb($image->getThumbUrl(), 240) ?? $image->getThumbUrl(),
             'descriptionUrl' => $image->getDescriptionUrl(),
             'width' => $image->getWidth(),
             'height' => $image->getHeight(),
@@ -177,6 +181,11 @@ final class Presenter
             'uploadedAt' => self::date($image->getUploadedAt()),
             'isDisqualified' => $image->isDisqualified(),
             'disqualificationReason' => $image->getDisqualificationReason(),
+            // Set when an organizer decided by hand, which the rules then
+            // leave alone: 'disqualified' or 'qualified'.
+            'manualStatus' => $image->getManualStatus(),
+            'manualBy' => $image->getManualBy(),
+            'manualAt' => self::date($image->getManualAt()),
             'voteCount' => $image->getVotes()->count(),
         ];
     }

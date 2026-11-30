@@ -13,6 +13,7 @@ import {
 } from '@wikimedia/codex'
 import { cdxIconDownload, cdxIconTrash } from '@wikimedia/codex-icons'
 import CommonsLookup from '@/components/CommonsLookup.vue'
+import ImageReview from '@/components/ImageReview.vue'
 import { api } from '@/api'
 import { formatDeadline, formatNumber, formatPixels } from '@/format'
 
@@ -219,6 +220,20 @@ async function load() {
     error.value = e.message
   } finally {
     loading.value = false
+  }
+}
+
+// After an image is disqualified or requalified the round's counts move;
+// refreshed without the page-wide spinner, which would unmount the review
+// panel and lose the tab it was on.
+async function refreshFigures() {
+  try {
+    const data = await api.get(`/rounds/${props.id}`)
+    round.value = data.round
+    stats.value = data.statistics
+    jurors.value = data.jurors
+  } catch (e) {
+    error.value = e.message
   }
 }
 
@@ -709,6 +724,16 @@ async function submitDerivation() {
                 </dd>
               </div>
               <div>
+                <dt>Accepted file types</dt>
+                <dd>
+                  {{
+                    settings.disqualifyByFileType
+                      ? (settings.allowedFileTypes ?? []).map((t) => t.replace('+xml', '').toUpperCase()).join(', ')
+                      : 'Any'
+                  }}
+                </dd>
+              </div>
+              <div>
                 <dt>Disqualify coordinators</dt>
                 <dd>{{ settings.disqualifyCoordinators ? 'Yes' : 'No' }}</dd>
               </div>
@@ -740,6 +765,13 @@ async function submitDerivation() {
       </div>
 
     </div>
+
+    <ImageReview
+      v-if="canManage"
+      :round-id="round.id"
+      :read-only="round.state === 'finalized'"
+      @changed="refreshFigures"
+    />
 
     <CdxDialog
       v-model:open="deriveOpen"

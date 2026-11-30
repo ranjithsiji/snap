@@ -1,4 +1,11 @@
-# Comparison with WLX Jury Tool
+# Comparisons with other jury tools
+
+Two existing tools were read while building this one: wlxjury and Montage.
+Each section records where the designs agree, where this project differs and
+why, and what is worth taking — so the design choices here are traceable to
+something real.
+
+# WLX Jury Tool
 
 Notes from reading [wlxjury](https://commons.wikimedia.org/wiki/Commons:WLX_Jury_Tool)
 (Scala/Play, `intracer/wlxjury`) — the tool this project's screenshots came
@@ -64,3 +71,87 @@ Not implemented here yet; noted as genuinely useful:
 - **Region and monument filters** — specific to WLM's monument database.
 - **`optionalRate`** — whether unrated images count against a juror's
   average, which changes how `numberOfJurorsForAverageRate` is computed.
+
+# Montage
+
+Notes from reading [Montage](https://commons.wikimedia.org/wiki/Commons:Montage)
+(Python/Clastic and SQLAlchemy, with a Vue 3 frontend; `hatnote/montage`),
+the jury tool most Wiki Loves campaigns use today. Read from its endpoint
+modules (`admin_endpoints.py`, `juror_endpoints.py`, `public_endpoints.py`),
+its data model (`rdb.py`) and its `TODO.md`.
+
+## Where the designs agree
+
+**Rounds with a voting method.** Montage's `vote_method` (yes/no, rating,
+ranking) and `quorum` match ours; its rounds move active → paused →
+finalized as ours do, and a round is advanced from the last by threshold
+(`advance_round`), as `RoundDerivationService` does.
+
+**Disqualification rules per round.** Its round config switches —
+`dq_by_upload_date`, `dq_by_resolution`, `dq_coords`, `dq_organizers`,
+`dq_maintainers`, jurors' own uploads — map one for one onto
+`RoundFileSettings`, as do `show_link`, `show_filename` and
+`show_resolution`.
+
+**Skip and favourite.** Both let a juror defer an image and mark
+favourites.
+
+## Where this project differs, and why
+
+**No pre-generated task table.** Montage creates a `Task` row per juror per
+image when a round opens and rewrites them (`reassign_tasks`) whenever the
+jury or quorum changes; its own TODO wants to replace this with a status
+column. Here an assignment says who an image was dealt to, the next image
+is chosen by query, and spillover lets a juror pick up work an absent one
+left — so changing the panel does not mean rebuilding the round.
+
+**Jury seats.** Montage swaps jurors by reassigning their open tasks. Here
+a seat passes to the new juror with the votes already cast on it, and the
+new juror is told what they inherited.
+
+**A real final meeting.** Montage's last round is a ranking round. Here the
+jury meeting keeps every juror's proposal side by side, records disputes
+as opinions jurors can endorse, and is finalized and reopened by an
+organizer.
+
+**Hierarchy.** Montage has series, campaigns and per-campaign
+coordinators. Here projects, campaigns and rounds each carry scoped
+grants — admin, lead, organizer, jury — checked against the specific
+project or campaign rather than a global flag.
+
+**Disqualification by hand survives the rules.** Montage marks an entry
+with `dq_user_id` when a coordinator disqualifies it. Here an organizer's
+decision — either way — is recorded on the image and `reapplyRules()`
+skips it, so re-saving the file settings cannot undo it.
+
+## Taken from Montage
+
+- **Juror flags** (`/juror/round/<id>/<entry>/flag`, `Flag`): a juror
+  reports an ineligible image with a reason; organizers see the flagged
+  images and disqualify or keep each one. Ours keep the flag after it is
+  resolved, with who resolved it and how.
+- **Manual disqualify and requalify** (`/disqualify`, `/requalify`,
+  `/disqualified`), with a search by file name.
+- **Disqualify by file type** (`dq_by_filetype`, `allowed_filetypes`),
+  defaulting here to JPEG, PNG, TIFF and WebP.
+
+## Ideas worth taking from Montage
+
+Not implemented here yet:
+
+- **Public results report** (`publish_report`, public `/campaign/<id>`):
+  once a campaign is finished, a page anyone can read — campaign details,
+  winners with juror ranks and comments, and each round's dates, entries,
+  jurors, votes and quorum — published and unpublished by its organizers.
+- **Juror comments on votes** (`review`): a short reason attached to a vote
+  or a rank. The API here already accepts `comment` on yes/no and rating
+  votes, but no screen offers it and ranking votes take none.
+- **Translations** (vue-i18n, 28 languages via translatewiki.net). Every
+  string here is in English inside the templates.
+- **A campaign's own audit log** (`/admin/campaign/<id>/audit`) for its
+  organizers; ours is a single admin-only log for the whole tool.
+- **Entry lookup** (public `/entry/<filename>`): which campaign and round a
+  file was in, and how it did.
+- **Threshold wording** (from Montage's TODO): describe a cut-off in the
+  round's own units — "at least two yeses", "an average of at least four
+  stars" — rather than as a fraction.
