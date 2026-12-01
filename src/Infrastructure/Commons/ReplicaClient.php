@@ -31,6 +31,9 @@ class ReplicaClient
 {
     private ?Connection $connection = null;
 
+    /** Memoised result of categoriesUsable(), for the life of the request. */
+    private ?bool $categoriesUsable = null;
+
     /** @param array<string, mixed> $settings */
     public function __construct(
         private readonly array $settings,
@@ -279,6 +282,45 @@ class ReplicaClient
             fn (array $row): ?CommonsFile => $this->toFile($row),
             $rows,
         )));
+    }
+
+    /**
+     * Whether the category views can actually be read, as opposed to the
+     * replica merely answering.
+     *
+     * isAvailable() runs SELECT 1, which succeeds while the categorylinks
+     * and linktarget views themselves are broken — as on 2026-12-01, when
+     * both failed on Commons with "View 'commonswiki_p.categorylinks'
+     * references invalid table(s) or column(s)" (MariaDB error 1356) for
+     * every tool. Probing the actual join lets a category import fall back
+     * to the Commons API instead of failing outright. The page and image
+     * views are separate, so file-list imports can keep using the replica.
+     */
+    public function categoriesUsable(): bool
+    {
+        if ($this->categoriesUsable !== null) {
+            return $this->categoriesUsable;
+        }
+
+        if (!$this->isAvailable()) {
+            return $this->categoriesUsable = false;
+        }
+
+        try {
+            $this->connection()->executeQuery(
+                'SELECT 1 FROM categorylinks cl
+                 INNER JOIN linktarget lt ON lt.lt_id = cl.cl_target_id
+                 LIMIT 1'
+            );
+
+            return $this->categoriesUsable = true;
+        } catch (\Throwable $e) {
+            $this->logger->warning('Replica category views unusable; category imports use the Commons API', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return $this->categoriesUsable = false;
+        }
     }
 
     /** How many files a category holds, without fetching them. */

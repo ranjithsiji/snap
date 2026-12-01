@@ -39,6 +39,9 @@ class CommonsActions
             'replica' => [
                 'available' => $available,
                 'configured' => $this->replica->isConfigured(),
+                // Separately from answering at all: the category views can
+                // be broken on Wikimedia's side while the rest works.
+                'categoryViews' => $available && $this->replica->categoriesUsable(),
                 'credentialsFrom' => $this->replica->credentialsSource(),
                 'host' => $this->replica->host(),
             ],

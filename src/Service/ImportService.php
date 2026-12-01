@@ -44,10 +44,13 @@ class ImportService
     ) {
     }
 
-    /** Which source of Commons metadata this deployment will use. */
+    /**
+     * Which source a category import will read: the replica when its
+     * category views work, the Commons API otherwise.
+     */
     public function metadataSource(): string
     {
-        return $this->replica?->isAvailable() === true ? 'replica' : 'api';
+        return $this->replica?->categoriesUsable() === true ? 'replica' : 'api';
     }
 
     /**
@@ -56,7 +59,7 @@ class ImportService
      */
     public function countCategory(string $category): ?int
     {
-        if ($this->replica?->isAvailable() !== true) {
+        if ($this->replica?->categoriesUsable() !== true) {
             return null;
         }
 
@@ -361,19 +364,18 @@ class ImportService
             $type = SourceType::FileList;
         }
 
-        if ($this->replica?->isAvailable() === true) {
-            return match ($type) {
-                // Streamed rather than collected: a large category would
-                // otherwise sit in memory in full while its entities are
-                // being written. Keyed by cl_from, so an interrupted import
-                // can resume from where it stopped.
-                SourceType::Category => $this->replica->streamFilesInCategory(
-                    (string) $category,
-                    $after,
-                ),
-                SourceType::FileList => $this->replica->filesByTitle($fileList),
-                default => throw new RuntimeException('No usable source configured.'),
-            };
+        // Streamed rather than collected: a large category would otherwise
+        // sit in memory in full while its entities are being written. Keyed
+        // by cl_from, so an interrupted import can resume where it stopped.
+        // Only when the category views work: the replica can answer while
+        // they are broken, and the API then reads the same category.
+        if ($type === SourceType::Category && $this->replica?->categoriesUsable() === true) {
+            return $this->replica->streamFilesInCategory((string) $category, $after);
+        }
+
+        // A file list reads only the page and image views.
+        if ($type === SourceType::FileList && $this->replica?->isAvailable() === true) {
+            return $this->replica->filesByTitle($fileList);
         }
 
         return match ($type) {
