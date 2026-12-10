@@ -53,7 +53,7 @@ class CampaignActions
             throw DomainException::unauthorized();
         }
 
-        $this->access->requireLead($actor, $campaign->getProject());
+        $this->access->requireCampaignLead($actor, $campaign);
 
         $username = User::canonicaliseUsername(
             Json::requireString(Json::body($request), 'username')
@@ -98,7 +98,7 @@ class CampaignActions
             throw DomainException::unauthorized();
         }
 
-        $this->access->requireLead($actor, $campaign->getProject());
+        $this->access->requireCampaignLead($actor, $campaign);
 
         $assignment = $this->em->getRepository(RoleAssignment::class)->findOneBy([
             'campaign' => $campaign,
@@ -210,7 +210,7 @@ class CampaignActions
             // Reaching this screen already required organizing the
             // campaign, so the rounds below need no further flag. Editing
             // the campaign itself is the lead's, and does.
-            'canEditCampaign' => $this->access->leads($actor, $campaign->getProject()),
+            'canEditCampaign' => $this->access->leadsCampaign($actor, $campaign),
         ]);
     }
 
@@ -223,18 +223,30 @@ class CampaignActions
         $actor = $this->actor($request);
         $body = Json::body($request);
 
-        $project = $this->em->getRepository(Project::class)->find(Json::int($body, 'projectId'));
-
-        if ($project === null) {
-            throw DomainException::badRequest('A valid projectId is required.');
-        }
-
         if ($actor === null) {
             throw DomainException::unauthorized();
         }
 
-        // Campaigns are editions of a project, so its lead creates them.
-        $this->access->requireLead($actor, $project);
+        // No projectId makes a standalone campaign: a one-off contest that
+        // is not an edition of any project. It has no lead to create it, so
+        // an admin does, then appoints organizers to run it.
+        $projectId = Json::int($body, 'projectId');
+        $project = null;
+
+        if ($projectId > 0) {
+            $project = $this->em->getRepository(Project::class)->find($projectId);
+
+            if ($project === null) {
+                throw DomainException::badRequest('That project does not exist.');
+            }
+
+            // Campaigns are editions of a project, so its lead creates them.
+            $this->access->requireLead($actor, $project);
+        } elseif (!$this->access->isAdmin($actor)) {
+            throw DomainException::forbidden(
+                'Only an admin can create a campaign that is not part of a project. Choose one of your projects.'
+            );
+        }
 
         $name = Json::requireString($body, 'name');
         $slug = Json::optionalString($body, 'slug');
@@ -288,7 +300,7 @@ class CampaignActions
 
         // Editing the campaign itself stays with its project's lead;
         // organizers run the rounds beneath it.
-        $this->access->requireLead($this->requireActor($request), $campaign->getProject());
+        $this->access->requireCampaignLead($this->requireActor($request), $campaign);
 
         $body = Json::body($request);
 
@@ -470,11 +482,18 @@ class CampaignActions
     {
         $campaign = $this->find($args['id']);
 
-        $this->access->requireLead($this->requireActor($request), $campaign->getProject());
+        $this->access->requireCampaignLead($this->requireActor($request), $campaign);
 
         $name = $campaign->getName();
         $id = $campaign->getId();
         $actorId = $this->actor($request)?->getId();
+
+        // The database removes the campaign's organizer grants with it;
+        // remembered so those people's roles can be re-derived after.
+        $organizerIds = array_map(
+            static fn (RoleAssignment $a): int => (int) $a->getUser()->getId(),
+            $this->em->getRepository(RoleAssignment::class)->findBy(['campaign' => $campaign]),
+        );
 
         $this->em->remove($campaign);
         $this->em->flush();
@@ -484,6 +503,8 @@ class CampaignActions
         // managed here and the log's flush would try to re-persist them
         // against a campaign that no longer exists.
         $this->em->clear();
+
+        $this->access->resyncRoles($organizerIds);
 
         $this->log->record(
             $actorId === null ? null : $this->em->getRepository(User::class)->find($actorId),

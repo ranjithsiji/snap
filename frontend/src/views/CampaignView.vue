@@ -20,6 +20,7 @@ import {
 } from '@wikimedia/codex-icons'
 import CommonsChipInput from '@/components/CommonsChipInput.vue'
 import ReportPublisher from '@/components/ReportPublisher.vue'
+import CampaignOrganizers from '@/components/CampaignOrganizers.vue'
 import CampaignActivity from '@/components/CampaignActivity.vue'
 import { api } from '@/api'
 import { formatDeadline, formatNumber } from '@/format'
@@ -29,6 +30,7 @@ const router = useRouter()
 
 const campaign = ref(null)
 const participants = ref({})
+const organizers = ref([])
 // Scoped to this campaign by the server, rather than read off the global
 // role rank: leading one project says nothing about another's campaign,
 // and an organizer appointed here may manage its rounds without being
@@ -73,6 +75,7 @@ async function load() {
     }
 
     participants.value = data.participants
+    organizers.value = data.organizers ?? []
     canEditCampaign.value = data.canEditCampaign ?? false
 
     for (const { key } of roles) {
@@ -149,6 +152,7 @@ async function reimport() {
       <div>
         <h1 class="page-title">{{ campaign.name }}</h1>
         <p class="page-subtitle">
+          {{ campaign.projectName ?? 'Standalone campaign' }} ·
           {{ campaign.sourceSummary || 'No source' }} ·
           {{ formatNumber(campaign.imageCount) }} image(s) in pool
         </p>
@@ -264,6 +268,13 @@ async function reimport() {
       </div>
 
       <div>
+        <CampaignOrganizers
+          :campaign-id="campaign.id"
+          :organizers="organizers"
+          :can-manage="canEditCampaign"
+          :standalone="campaign.isStandalone"
+        />
+
         <ReportPublisher :campaign-id="campaign.id" />
 
         <h2 class="section-title">Campaign participants</h2>

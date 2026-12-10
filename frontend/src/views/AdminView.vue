@@ -744,6 +744,10 @@ async function createUser() {
             {{ row.name }}
           </a>
         </template>
+        <template #cell-projectName="{ row }">
+          <span v-if="row.projectName">{{ row.projectName }}</span>
+          <span v-else class="muted">Standalone</span>
+        </template>
         <template #cell-imageCount="{ row }">
           {{ formatNumber(row.imageCount ?? 0) }}
         </template>
@@ -865,6 +869,10 @@ async function createUser() {
           <a href="#" @click.prevent="router.push({ name: 'campaign', params: { id: row.slug } })">
             {{ row.name }}
           </a>
+        </template>
+        <template #cell-projectName="{ row }">
+          <span v-if="row.projectName">{{ row.projectName }}</span>
+          <span v-else class="muted">Standalone</span>
         </template>
         <template #cell-imageCount="{ row }">
           {{ formatNumber(row.imageCount ?? 0) }}

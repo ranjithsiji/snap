@@ -128,6 +128,49 @@ class RoleScopeTest extends TestCase
     }
 
     /**
+     * A standalone campaign has no project, so no lead's grant reaches it;
+     * the organizers appointed to it do, and so does an admin.
+     */
+    #[Test]
+    public function aStandaloneCampaignIsRunByItsOrganizersNotByAnyLead(): void
+    {
+        $standalone = self::withId(new Campaign(null, 'Theyyam 2026', 'theyyam-2026'), 30);
+
+        $lead = RoleAssignment::lead(new User('Lea', UserRole::Lead), self::project(1, 'Earth'));
+        $organizer = RoleAssignment::organizer(new User('Ida', UserRole::Organizer), $standalone);
+
+        self::assertTrue($standalone->isStandalone());
+        self::assertFalse($lead->coversCampaign($standalone));
+        self::assertTrue($organizer->coversCampaign($standalone));
+        self::assertNull($organizer->getProject());
+        self::assertTrue(RoleAssignment::admin(new User('Ada', UserRole::Admin))->coversCampaign($standalone));
+    }
+
+    /**
+     * Managing a campaign itself — editing it, appointing its organizers —
+     * is its project lead's. With no project, only an admin may; the
+     * campaign's own organizers run its rounds but do not manage it.
+     */
+    #[Test]
+    public function onlyAnAdminManagesAStandaloneCampaign(): void
+    {
+        $standalone = self::withId(new Campaign(null, 'Theyyam 2026', 'theyyam-2026'), 30);
+        $organizerUser = new User('Ida', UserRole::Organizer);
+        $leadUser = new User('Lea', UserRole::Lead);
+        $adminUser = new User('Ada', UserRole::Admin);
+
+        $asOrganizer = $this->accessControlWith([RoleAssignment::organizer($organizerUser, $standalone)]);
+        self::assertFalse($asOrganizer->leadsCampaign($organizerUser, $standalone));
+        self::assertTrue($asOrganizer->organizes($organizerUser, $standalone));
+
+        $asLead = $this->accessControlWith([RoleAssignment::lead($leadUser, self::project(1, 'Earth'))]);
+        self::assertFalse($asLead->leadsCampaign($leadUser, $standalone));
+
+        $asAdmin = $this->accessControlWith([RoleAssignment::admin($adminUser)]);
+        self::assertTrue($asAdmin->leadsCampaign($adminUser, $standalone));
+    }
+
+    /**
      * An AccessControl whose only grants are the ones given, so the guards
      * can be exercised without a database behind them.
      *

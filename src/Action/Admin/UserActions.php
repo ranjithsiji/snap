@@ -294,7 +294,7 @@ class UserActions
                 static fn (Campaign $c): array => [
                     'id' => $c->getId(),
                     'name' => $c->getName(),
-                    'projectName' => $c->getProject()->getName(),
+                    'projectName' => $c->getProject()?->getName(),
                 ],
                 $this->em->getRepository(Campaign::class)->findBy([], ['name' => 'ASC']),
             ),

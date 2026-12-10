@@ -100,7 +100,7 @@ class FileLookupService
             $campaigns[] = [
                 'name' => $campaign->getName(),
                 'slug' => $campaign->getSlug(),
-                'project' => $campaign->getProject()->getName(),
+                'project' => $campaign->getProject()?->getName(),
                 'reportPublished' => $report !== null,
                 'placement' => $placement,
                 'detailed' => $organizes,

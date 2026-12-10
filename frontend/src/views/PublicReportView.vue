@@ -40,9 +40,12 @@ const placeLabel = (n) => ['1st', '2nd', '3rd'][n - 1] ?? `${n}th`
   <article v-else-if="data" class="report">
     <header class="report-hero">
       <RouterLink :to="{ name: 'public-reports' }" class="report-back">All results</RouterLink>
-      <p class="report-project">
-        {{ data.campaign.project }}<!-- the year, unless the project's name already carries it
-        --><template v-if="data.campaign.year && !String(data.campaign.project).includes(String(data.campaign.year))"> · {{ data.campaign.year }}</template>
+      <!-- A standalone campaign has no project; then only its year, if any. -->
+      <p v-if="data.campaign.project || data.campaign.year" class="report-project">
+        <template v-if="data.campaign.project">{{ data.campaign.project }}</template><!-- the year, unless the
+        project's name already carries it --><template
+          v-if="data.campaign.year && !String(data.campaign.project ?? '').includes(String(data.campaign.year))"
+        ><template v-if="data.campaign.project"> · </template>{{ data.campaign.year }}</template>
       </p>
       <h1 class="report-title">{{ data.campaign.name }}</h1>
       <p v-if="data.campaign.description" class="report-description">{{ data.campaign.description }}</p>

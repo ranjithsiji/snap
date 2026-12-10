@@ -292,7 +292,8 @@ class ProjectActions
 
             // An organizer is appointed to a campaign, not its project, but
             // still runs work inside that project and should see it listed.
-            if ($assignment->getCampaign() !== null) {
+            // A standalone campaign has no project to list.
+            if ($assignment->getCampaign()?->getProject() !== null) {
                 $ids[] = (int) $assignment->getCampaign()->getProject()->getId();
             }
         }

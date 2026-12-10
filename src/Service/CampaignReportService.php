@@ -153,7 +153,7 @@ class CampaignReportService
             'campaign' => [
                 'name' => $campaign->getName(),
                 'slug' => $campaign->getSlug(),
-                'project' => $project->getName(),
+                'project' => $project?->getName(),
                 'description' => $campaign->getDescription(),
                 'year' => $campaign->getYear(),
                 'startsAt' => $campaign->getStartsAt()?->format(\DateTimeInterface::ATOM),
@@ -281,7 +281,7 @@ class CampaignReportService
     {
         $names = [];
 
-        foreach ($campaign->getProject()->leadUsernames() as $lead) {
+        foreach ($campaign->getProject()?->leadUsernames() ?? [] as $lead) {
             $names[$lead] = true;
         }
 

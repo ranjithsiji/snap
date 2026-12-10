@@ -60,8 +60,10 @@ final class Presenter
     {
         $data = [
             'id' => $campaign->getId(),
-            'projectId' => $campaign->getProject()->getId(),
-            'projectName' => $campaign->getProject()->getName(),
+            // Null for a standalone campaign, which belongs to no project.
+            'projectId' => $campaign->getProject()?->getId(),
+            'projectName' => $campaign->getProject()?->getName(),
+            'isStandalone' => $campaign->isStandalone(),
             'name' => $campaign->getName(),
             'slug' => $campaign->getSlug(),
             'description' => $campaign->getDescription(),

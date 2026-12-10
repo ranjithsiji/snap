@@ -14,6 +14,7 @@ import {
 } from '@wikimedia/codex'
 import CommonsLookup from '@/components/CommonsLookup.vue'
 import { api } from '@/api'
+import { useSession } from '@/stores/session'
 
 const props = defineProps({ id: { type: String, default: null } })
 
@@ -68,9 +69,20 @@ const urlPreview = computed(
 // user leads. Editing never moves a campaign between projects.
 const projects = ref([])
 
-const projectOptions = computed(() =>
-  projects.value.map((p) => ({ value: p.id, label: p.name })),
-)
+const session = useSession()
+
+// 0 stands for "no project": a standalone campaign, which only an admin
+// can create, since there is no project lead to do it.
+const STANDALONE = 0
+
+const projectOptions = computed(() => [
+  ...(session.isAdministrator
+    ? [{ value: STANDALONE, label: 'No project (standalone campaign)' }]
+    : []),
+  ...projects.value.map((p) => ({ value: p.id, label: p.name })),
+])
+
+const canCreate = computed(() => session.isAdministrator || projects.value.length > 0)
 
 async function loadProjects() {
   const data = await api.get('/projects')
@@ -128,7 +140,7 @@ onMounted(async () => {
 async function submit() {
   error.value = null
 
-  if (!isEdit.value && !form.value.projectId) {
+  if (!isEdit.value && form.value.projectId === null) {
     error.value = 'Choose the project this campaign belongs to.'
     return
   }
@@ -177,7 +189,7 @@ async function submit() {
 
   <CdxProgressBar v-if="loading" aria-label="Loading campaign" />
 
-  <CdxMessage v-else-if="!isEdit && projects.length === 0" type="warning">
+  <CdxMessage v-else-if="!isEdit && !canCreate" type="warning">
     You do not lead any project, so you cannot create a campaign. An admin must appoint you
     as the lead of a project first.
   </CdxMessage>
@@ -185,7 +197,13 @@ async function submit() {
   <form v-else class="card" style="max-width: 46rem" @submit.prevent="submit">
     <CdxField v-if="!isEdit">
       <template #label>Project</template>
-      <template #description>The contest family this campaign is an edition of.</template>
+      <template #description>
+        The contest family this campaign is an edition of.
+        <template v-if="session.isAdministrator">
+          Choose “No project” for a one-off contest; you then add the people who run it as its
+          organizers on the campaign page.
+        </template>
+      </template>
       <CdxSelect
         v-model:selected="form.projectId"
         :menu-items="projectOptions"

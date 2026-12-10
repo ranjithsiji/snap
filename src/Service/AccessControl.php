@@ -193,6 +193,33 @@ class AccessControl
         }
     }
 
+    /**
+     * Whether the user may manage the campaign itself — edit, archive,
+     * delete it, appoint its organizers: its project's lead, or for a
+     * standalone campaign, which has no lead, an admin.
+     */
+    public function leadsCampaign(User $user, Campaign $campaign): bool
+    {
+        $project = $campaign->getProject();
+
+        return $project === null ? $this->isAdmin($user) : $this->leads($user, $project);
+    }
+
+    public function requireCampaignLead(User $user, Campaign $campaign): void
+    {
+        if ($this->leadsCampaign($user, $campaign)) {
+            return;
+        }
+
+        $project = $campaign->getProject();
+
+        throw DomainException::forbidden(
+            $project === null
+                ? 'Only an admin can manage a campaign that is not part of a project.'
+                : sprintf('Only the lead of %s can do that.', $project->getName())
+        );
+    }
+
     public function requireLead(User $user, Project $project): void
     {
         if (!$this->leads($user, $project)) {
@@ -307,6 +334,26 @@ class AccessControl
         }
 
         return $highest;
+    }
+
+    /**
+     * Re-derives the role of users whose grants went away other than
+     * through revoke() — a deleted campaign takes its organizer grants
+     * with it in the database, and without this an organizer appointed
+     * only there stayed an organizer tool-wide.
+     *
+     * @param list<int> $userIds
+     */
+    public function resyncRoles(array $userIds): void
+    {
+        foreach (array_unique($userIds) as $id) {
+            $user = $this->em->find(User::class, $id);
+
+            if ($user !== null) {
+                $this->forget($user);
+                $this->syncBaselineRole($user);
+            }
+        }
     }
 
     /** Drops the per-request cache after a grant changes. */

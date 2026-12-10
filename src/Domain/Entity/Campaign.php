@@ -25,8 +25,11 @@ class Campaign
 
     /** The contest family this is an edition of. */
     #[ORM\ManyToOne(targetEntity: Project::class, inversedBy: 'campaigns')]
-    #[ORM\JoinColumn(name: 'project_id', nullable: false, onDelete: 'CASCADE')]
-    private Project $project;
+    // Nullable: a standalone campaign — a one-off contest that is not an
+    // edition of any project — has none, and is run by admins and the
+    // organizers appointed to it rather than by a project lead.
+    #[ORM\JoinColumn(name: 'project_id', nullable: true, onDelete: 'CASCADE')]
+    private ?Project $project = null;
 
     #[ORM\Column(type: 'string', length: 255)]
     private string $name;
@@ -123,7 +126,7 @@ class Campaign
     )]
     private Collection $participants;
 
-    public function __construct(Project $project, string $name, string $slug)
+    public function __construct(?Project $project, string $name, string $slug)
     {
         $this->project = $project;
         $this->name = $name;
@@ -167,9 +170,15 @@ class Campaign
         return $this->id;
     }
 
-    public function getProject(): Project
+    public function getProject(): ?Project
     {
         return $this->project;
+    }
+
+    /** Whether the campaign stands on its own rather than as a project's edition. */
+    public function isStandalone(): bool
+    {
+        return $this->project === null;
     }
 
     public function getName(): string
