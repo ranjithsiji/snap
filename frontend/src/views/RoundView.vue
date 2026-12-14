@@ -586,7 +586,7 @@ async function submitDerivation() {
         </div>
 
         <div class="row progress-legend">
-          <span>{{ formatNumber(stats.completedTasks) }} votes cast</span>
+          <span>{{ formatNumber(stats.votesCast ?? stats.completedTasks) }} votes cast</span>
           <span class="spacer"></span>
           <span>{{ formatNumber(stats.openTasks) }} remaining</span>
         </div>

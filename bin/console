@@ -287,6 +287,79 @@ try {
 
             break;
 
+        case 'round:allocate':
+            // Re-deals a round's images: tops every qualified image up to its
+            // quorum, then evens out the jurors' unjudged work. With
+            // --quorum N it first sets the quorum, which is how a round that
+            // gave each photo one juror becomes one where every juror rates
+            // every photo (N = the number of jurors, or 0 for "all").
+            $id = $args[0] ?? null;
+
+            if ($id === null) {
+                echo "Usage: bin/console round:allocate <roundId> [--quorum N]\n";
+                exit(1);
+            }
+
+            $round = $em->find(Round::class, (int) $id);
+
+            if ($round === null) {
+                fwrite(STDERR, "No round $id.\n");
+                exit(1);
+            }
+
+            $quorumArg = null;
+            foreach ($args as $i => $arg) {
+                if ($arg === '--quorum') {
+                    $quorumArg = (int) ($args[$i + 1] ?? -1);
+                } elseif (str_starts_with($arg, '--quorum=')) {
+                    $quorumArg = (int) substr($arg, strlen('--quorum='));
+                }
+            }
+
+            if ($quorumArg !== null) {
+                if ($quorumArg < 0) {
+                    fwrite(STDERR, "--quorum needs a number (0 means every juror).\n");
+                    exit(1);
+                }
+
+                $before = $round->getQuorum();
+                $round->setQuorum($quorumArg);
+                $em->flush();
+                printf("Quorum: %d -> %d (effective %d)\n", $before, $quorumArg, $round->effectiveQuorum());
+            }
+
+            $result = $container->get(\JuryTool\Service\AssignmentService::class)->allocate($round);
+            printf(
+                "Round %d \"%s\": %d new assignment(s), %d moved to even out the work.\n",
+                $round->getId(),
+                $round->getName(),
+                $result['assignments'],
+                $result['rebalanced'],
+            );
+
+            $stats = $container->get(\JuryTool\Service\StatisticsService::class);
+            foreach ($round->getJurors() as $juror) {
+                if ($juror->isActive()) {
+                    printf("  %-30s %d left to judge\n", $juror->getUsername(), $stats->jurorRemaining($round, $juror));
+                }
+            }
+
+            $container->get(\JuryTool\Service\ActivityLogger::class)->record(
+                null,
+                'round.allocate',
+                sprintf(
+                    'Re-dealt round "%s" from the console%s: %d new assignment(s), %d moved',
+                    $round->getName(),
+                    $quorumArg !== null ? sprintf(', quorum set to %d', $quorumArg) : '',
+                    $result['assignments'],
+                    $result['rebalanced'],
+                ),
+                'Round',
+                (int) $round->getId(),
+            );
+
+            break;
+
         case 'round:import':
             $id = $args[0] ?? null;
 
@@ -438,6 +511,9 @@ try {
               campaign:import <id>               Re-import a campaign source
 
             Rounds
+              round:allocate <id> [--quorum N]   Re-deal a round's images evenly
+                                                 among its jurors (optionally
+                                                 setting the quorum first)
               round:import <id> [--populate]     Import a round's source
 
                 Runs the import on the server rather than inside a web

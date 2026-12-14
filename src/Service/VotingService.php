@@ -475,22 +475,6 @@ class VotingService
         return $ids;
     }
 
-    /** How many qualified images this juror has still to judge. */
-    public function remainingCount(Round $round, User $user): int
-    {
-        $juror = $this->resolveJuror($round, $user);
-
-        return (int) $this->em->createQuery(
-            'SELECT COUNT(ri.id) FROM ' . RoundImage::class . ' ri
-             WHERE ri.round = :round
-               AND ri.isDisqualified = false
-               AND NOT EXISTS (
-                   SELECT 1 FROM ' . Vote::class . ' v
-                   WHERE v.image = ri AND v.juror = :juror
-               )'
-        )->setParameters(['round' => $round, 'juror' => $juror])->getSingleScalarResult();
-    }
-
     private function actionFor(RoundImage $image, User $user): JurorImageAction
     {
         $juror = $this->resolveJuror($image->getRound(), $user);

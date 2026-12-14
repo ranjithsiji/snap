@@ -6,6 +6,7 @@ namespace JuryTool\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
 use JuryTool\Domain\Entity\ConsensusRank;
+use JuryTool\Domain\Entity\ImageAssignment;
 use JuryTool\Domain\Entity\Round;
 use JuryTool\Domain\Entity\RoundImage;
 use JuryTool\Domain\Entity\RoundJuror;
@@ -47,9 +48,12 @@ class StatisticsService
         $quorum = $round->effectiveQuorum();
 
         // A "task" is one juror judging one image; the round is complete
-        // when every qualified image has met quorum.
+        // when every qualified image has met quorum. Votes past quorum are
+        // not further tasks: counting them made a round read 104% complete
+        // once a juror had judged beyond their share.
         $totalTasks = $qualified * $quorum;
-        $completedTasks = $this->voteCount($round);
+        $votesCast = $this->voteCount($round);
+        $completedTasks = $this->tasksDone($round, $quorum);
 
         $imagesAtQuorum = $this->imagesMeetingQuorum($round, $quorum);
 
@@ -61,6 +65,7 @@ class StatisticsService
             'quorum' => $quorum,
             'tasks' => $totalTasks,
             'completedTasks' => $completedTasks,
+            'votesCast' => $votesCast,
             'openTasks' => max(0, $totalTasks - $completedTasks),
             'percentComplete' => $totalTasks > 0
                 ? round($completedTasks / $totalTasks * 100, 1)
@@ -105,11 +110,11 @@ class StatisticsService
      */
     public function jurorProgress(Round $round): array
     {
-        // Progress is measured against every qualified file in the round.
-        // Quorum caps how many jurors must see each image, but a juror is
-        // free to judge any of them, so "211 out of 1057" is the figure
-        // that matches what a juror actually faces.
-        $expectedPerJuror = $round->qualifiedImageCount();
+        // Progress is measured against what the juror's queue will actually
+        // hand them: the votes they have cast plus jurorRemaining(). It used
+        // to be every qualified file in the round, which told a juror whose
+        // share was finished that 216 of 225 images were still waiting while
+        // their queue said "All done".
 
         $rows = $this->em->createQuery(
             'SELECT IDENTITY(v.juror) AS jurorId, COUNT(v.id) AS votes
@@ -129,6 +134,8 @@ class StatisticsService
         foreach ($round->getJurors() as $juror) {
             /** @var RoundJuror $juror */
             $cast = $votesByJuror[(int) $juror->getId()] ?? 0;
+            $remaining = $juror->isActive() ? $this->jurorRemaining($round, $juror) : 0;
+            $expectedPerJuror = $cast + $remaining;
 
             $progress[] = [
                 'id' => $juror->getId(),
@@ -138,7 +145,7 @@ class StatisticsService
                 'replacedUsername' => $juror->getReplacedUsername(),
                 'votesCast' => $cast,
                 'expected' => $expectedPerJuror,
-                'remaining' => max(0, $expectedPerJuror - $cast),
+                'remaining' => $remaining,
                 'percentComplete' => $expectedPerJuror > 0
                     ? round($cast / $expectedPerJuror * 100, 1)
                     : 0.0,
@@ -353,6 +360,52 @@ class StatisticsService
         }
 
         return $comments;
+    }
+
+    /**
+     * How many images this juror's queue still holds for them — the same
+     * rule VotingService::nextImagesFor() deals by: qualified images they
+     * have not voted on that are either assigned to them or still short of
+     * quorum. A ranking round asks every juror to order the whole set, so
+     * there it is simply every image they have not ranked.
+     */
+    public function jurorRemaining(Round $round, RoundJuror $juror): int
+    {
+        $dql = 'SELECT COUNT(ri.id) FROM ' . RoundImage::class . ' ri
+                WHERE ri.round = :round AND ri.isDisqualified = false
+                  AND NOT EXISTS (
+                      SELECT 1 FROM ' . Vote::class . ' mine WHERE mine.image = ri AND mine.juror = :juror
+                  )';
+
+        $parameters = ['round' => $round, 'juror' => $juror];
+
+        if ($round->getVotingMethod() !== VotingMethod::RankOrder) {
+            $dql .= ' AND (
+                    EXISTS (
+                        SELECT 1 FROM ' . ImageAssignment::class . ' a WHERE a.image = ri AND a.juror = :juror
+                    )
+                    OR (SELECT COUNT(v2.id) FROM ' . Vote::class . ' v2 WHERE v2.image = ri) < :quorum
+                )';
+            $parameters['quorum'] = $round->effectiveQuorum();
+        }
+
+        return (int) $this->em->createQuery($dql)->setParameters($parameters)->getSingleScalarResult();
+    }
+
+    /** Votes counted only up to quorum per qualified image. */
+    private function tasksDone(Round $round, int $quorum): int
+    {
+        return (int) $this->em->getConnection()->fetchOne(
+            'SELECT COALESCE(SUM(LEAST(per_image.votes, :quorum)), 0)
+             FROM (
+                 SELECT COUNT(v.id) AS votes
+                 FROM round_image ri
+                 LEFT JOIN vote v ON v.image_id = ri.id
+                 WHERE ri.round_id = :round AND ri.is_disqualified = 0
+                 GROUP BY ri.id
+             ) per_image',
+            ['quorum' => $quorum, 'round' => $round->getId()],
+        );
     }
 
     public function voteCount(Round $round): int

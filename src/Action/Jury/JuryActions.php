@@ -98,7 +98,9 @@ class JuryActions
         $round = $this->find($args['id']);
         $juror = $this->voting->resolveJuror($round, $user);
 
-        $remaining = $this->voting->remainingCount($round, $user);
+        // The same count the progress cards use, so the screen never says
+        // images are waiting while the queue has none to give.
+        $remaining = $this->statistics->jurorRemaining($round, $juror);
         $counts = $this->voting->galleryCounts($round, $user);
 
         $data = [

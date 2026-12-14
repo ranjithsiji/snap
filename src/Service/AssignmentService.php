@@ -9,6 +9,7 @@ use JuryTool\Domain\Entity\ImageAssignment;
 use JuryTool\Domain\Entity\Round;
 use JuryTool\Domain\Entity\RoundImage;
 use JuryTool\Domain\Entity\RoundJuror;
+use JuryTool\Domain\Entity\Vote;
 use JuryTool\Support\DomainException;
 use Psr\Log\LoggerInterface;
 
@@ -142,6 +143,9 @@ class AssignmentService
 
         $this->em->flush();
 
+        $moved = $this->rebalance($round, $jurors);
+        $load = $this->currentLoad($round, $jurors);
+
         $perJuror = [];
         foreach ($jurors as $juror) {
             $perJuror[$juror->getUsername()] = $load[(int) $juror->getId()];
@@ -151,10 +155,11 @@ class AssignmentService
             'round' => $round->getId(),
             'images' => $touched,
             'assignments' => $assigned,
+            'rebalanced' => $moved,
             'perImage' => $perImage,
         ]);
 
-        return ['images' => $touched, 'assignments' => $assigned, 'perJuror' => $perJuror];
+        return ['images' => $touched, 'assignments' => $assigned, 'rebalanced' => $moved, 'perJuror' => $perJuror];
     }
 
     /**
@@ -233,6 +238,135 @@ class AssignmentService
      *
      * @return array<int, list<int>>
      */
+    /**
+     * Evens out the jurors' unjudged work.
+     *
+     * Topping images up to quorum never moves work that is already dealt,
+     * so a juror added after activation was left with nothing: on round 27
+     * of Wiki Loves Food 2026 in Ghana the first juror held all 225 images
+     * and the second, added a minute later, none — their queue was empty
+     * from the start. This moves assignments the holder has not voted on
+     * from the most-loaded jurors to the least, until no one holds more
+     * than an even share of the open work. Judged work stays where it is,
+     * and an image never goes to a juror who already holds it or has
+     * voted on it, so nobody judges the same photograph twice.
+     *
+     * @param list<RoundJuror> $jurors The round's active jurors.
+     * @return int Assignments moved.
+     */
+    private function rebalance(Round $round, array $jurors): int
+    {
+        $jurorCount = count($jurors);
+
+        if ($jurorCount < 2) {
+            return 0;
+        }
+
+        $open = [];
+        foreach ($jurors as $juror) {
+            $open[(int) $juror->getId()] = 0;
+        }
+
+        $rows = $this->em->createQuery(
+            'SELECT IDENTITY(a.juror) AS jurorId, COUNT(a.id) AS open
+             FROM ' . ImageAssignment::class . ' a
+             JOIN a.image ri
+             WHERE ri.round = :round AND ri.isDisqualified = false
+               AND NOT EXISTS (SELECT 1 FROM ' . Vote::class . ' v WHERE v.image = ri AND v.juror = a.juror)
+             GROUP BY a.juror'
+        )->setParameter('round', $round)->getScalarResult();
+
+        foreach ($rows as $row) {
+            if (array_key_exists((int) $row['jurorId'], $open)) {
+                $open[(int) $row['jurorId']] = (int) $row['open'];
+            }
+        }
+
+        $target = (int) ceil(array_sum($open) / $jurorCount);
+
+        if ($target === 0 || max($open) <= $target) {
+            return 0;
+        }
+
+        // Who already holds, or has voted on, each image: neither may
+        // receive it.
+        $taken = [];
+        foreach ($this->assignmentCounts($round) as $imageId => $holders) {
+            foreach ($holders as $jurorId) {
+                $taken[$imageId][$jurorId] = true;
+            }
+        }
+
+        $votes = $this->em->createQuery(
+            'SELECT IDENTITY(v.image) AS imageId, IDENTITY(v.juror) AS jurorId
+             FROM ' . Vote::class . ' v JOIN v.image ri WHERE ri.round = :round'
+        )->setParameter('round', $round)->getScalarResult();
+
+        foreach ($votes as $row) {
+            $taken[(int) $row['imageId']][(int) $row['jurorId']] = true;
+        }
+
+        $byId = [];
+        foreach ($jurors as $juror) {
+            $byId[(int) $juror->getId()] = $juror;
+        }
+
+        arsort($open);
+        $moved = 0;
+
+        foreach (array_keys($open) as $holderId) {
+            $excess = $open[$holderId] - $target;
+
+            if ($excess <= 0) {
+                continue;
+            }
+
+            /** @var list<ImageAssignment> $candidates */
+            $candidates = $this->em->createQuery(
+                'SELECT a, ri FROM ' . ImageAssignment::class . ' a
+                 JOIN a.image ri
+                 WHERE a.juror = :juror AND ri.round = :round AND ri.isDisqualified = false
+                   AND NOT EXISTS (SELECT 1 FROM ' . Vote::class . ' v WHERE v.image = ri AND v.juror = :juror)
+                 ORDER BY RAND()'
+            )->setParameters(['juror' => $byId[$holderId], 'round' => $round])
+                ->setMaxResults($excess)
+                ->getResult();
+
+            foreach ($candidates as $assignment) {
+                $imageId = (int) $assignment->getImage()->getId();
+
+                // The least-loaded juror who is under target and free to
+                // take this particular image.
+                $receiverId = null;
+                foreach ($open as $jurorId => $count) {
+                    if ($jurorId === $holderId || $count >= $target || isset($taken[$imageId][$jurorId])) {
+                        continue;
+                    }
+
+                    if ($receiverId === null || $count < $open[$receiverId]) {
+                        $receiverId = $jurorId;
+                    }
+                }
+
+                if ($receiverId === null) {
+                    continue;
+                }
+
+                $this->em->remove($assignment);
+                $this->em->persist(new ImageAssignment($assignment->getImage(), $byId[$receiverId]));
+
+                $taken[$imageId][$receiverId] = true;
+                $open[$holderId]--;
+                $open[$receiverId]++;
+                $moved++;
+            }
+        }
+
+        $this->em->flush();
+
+        return $moved;
+    }
+
     private function assignmentCounts(Round $round): array
     {
         $rows = $this->em->createQuery(
