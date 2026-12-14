@@ -249,13 +249,15 @@ class VotingService
             ->setMaxResults($limit);
 
         if ($applyQuorum) {
-            // Spillover must not push an image past its quorum; the juror's
-            // own assignments are exempt because they were dealt precisely
-            // to satisfy it.
-            $qb->having('COUNT(v.id) < :quorum OR MIN(CASE WHEN EXISTS (
-                SELECT 1 FROM ' . ImageAssignment::class . ' a2
-                WHERE a2.image = ri AND a2.juror = :juror
-            ) THEN 1 ELSE 0 END) = 1')->setParameter('quorum', $quorum);
+            // An image that has its quorum is done, for everyone — the
+            // juror it was assigned to included. Assignment decides whose
+            // queue an image reaches first (isSpillover above), not whether
+            // it is still owed: exempting a juror's own assignments let an
+            // image that another juror had picked up and finished keep
+            // waiting in its assignee's queue, and kept a lowered quorum's
+            // surplus assignments alive — round 27 showed 216 images left
+            // for a juror of a round already 100% judged.
+            $qb->having('COUNT(v.id) < :quorum')->setParameter('quorum', $quorum);
         }
 
         /** @var list<RoundImage> $result */

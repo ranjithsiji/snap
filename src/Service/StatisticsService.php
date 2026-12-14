@@ -6,7 +6,6 @@ namespace JuryTool\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
 use JuryTool\Domain\Entity\ConsensusRank;
-use JuryTool\Domain\Entity\ImageAssignment;
 use JuryTool\Domain\Entity\Round;
 use JuryTool\Domain\Entity\RoundImage;
 use JuryTool\Domain\Entity\RoundJuror;
@@ -365,8 +364,7 @@ class StatisticsService
     /**
      * How many images this juror's queue still holds for them — the same
      * rule VotingService::nextImagesFor() deals by: qualified images they
-     * have not voted on that are either assigned to them or still short of
-     * quorum. A ranking round asks every juror to order the whole set, so
+     * have not voted on that are still short of quorum. A ranking round asks every juror to order the whole set, so
      * there it is simply every image they have not ranked.
      */
     public function jurorRemaining(Round $round, RoundJuror $juror): int
@@ -379,13 +377,11 @@ class StatisticsService
 
         $parameters = ['round' => $round, 'juror' => $juror];
 
+        // Outside ranking, an image is owed only while it is short of its
+        // quorum — whoever it was assigned to — the same rule the queue
+        // deals by.
         if ($round->getVotingMethod() !== VotingMethod::RankOrder) {
-            $dql .= ' AND (
-                    EXISTS (
-                        SELECT 1 FROM ' . ImageAssignment::class . ' a WHERE a.image = ri AND a.juror = :juror
-                    )
-                    OR (SELECT COUNT(v2.id) FROM ' . Vote::class . ' v2 WHERE v2.image = ri) < :quorum
-                )';
+            $dql .= ' AND (SELECT COUNT(v2.id) FROM ' . Vote::class . ' v2 WHERE v2.image = ri) < :quorum';
             $parameters['quorum'] = $round->effectiveQuorum();
         }
 

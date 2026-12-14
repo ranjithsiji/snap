@@ -273,8 +273,9 @@ class AssignmentService
              JOIN a.image ri
              WHERE ri.round = :round AND ri.isDisqualified = false
                AND NOT EXISTS (SELECT 1 FROM ' . Vote::class . ' v WHERE v.image = ri AND v.juror = a.juror)
+               AND (SELECT COUNT(vq.id) FROM ' . Vote::class . ' vq WHERE vq.image = ri) < :quorum
              GROUP BY a.juror'
-        )->setParameter('round', $round)->getScalarResult();
+        )->setParameters(['round' => $round, 'quorum' => $round->effectiveQuorum()])->getScalarResult();
 
         foreach ($rows as $row) {
             if (array_key_exists((int) $row['jurorId'], $open)) {
@@ -327,8 +328,9 @@ class AssignmentService
                  JOIN a.image ri
                  WHERE a.juror = :juror AND ri.round = :round AND ri.isDisqualified = false
                    AND NOT EXISTS (SELECT 1 FROM ' . Vote::class . ' v WHERE v.image = ri AND v.juror = :juror)
+                   AND (SELECT COUNT(vq.id) FROM ' . Vote::class . ' vq WHERE vq.image = ri) < :quorum
                  ORDER BY RAND()'
-            )->setParameters(['juror' => $byId[$holderId], 'round' => $round])
+            )->setParameters(['juror' => $byId[$holderId], 'round' => $round, 'quorum' => $round->effectiveQuorum()])
                 ->setMaxResults($excess)
                 ->getResult();
 
