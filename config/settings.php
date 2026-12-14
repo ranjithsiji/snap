@@ -88,7 +88,12 @@ return [
         'cookie_secure' => $bool($env('AUTH_COOKIE_SECURE'), $env('APP_ENV', 'dev') === 'prod'),
         // Local username/password login. Keep on so the tool is usable
         // before an OAuth consumer is registered.
-        'local_login_enabled' => $bool($env('LOCAL_LOGIN_ENABLED'), true),
+        // Off unless asked for: Wikimedia OAuth is how people sign in, and
+        // username/password accounts are an opt-in fallback for a server
+        // without it (local development, a deployment before OAuth is set
+        // up). On by default, a deployment that never set this allowed
+        // password sign-in without anyone choosing to.
+        'local_login_enabled' => $bool($env('LOCAL_LOGIN_ENABLED'), false),
     ],
 
     // Wikimedia OAuth 2.0 (authorization code flow). Register a consumer at:

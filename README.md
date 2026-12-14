@@ -144,7 +144,11 @@ an unhelpful `unknown error`:
   `OAUTH_TOKEN_URL` and `OAUTH_PROFILE_URL` default to. Registering against
   another project means overriding all three.
 
-Once OAuth works you can set `LOCAL_LOGIN_ENABLED=false` to require it.
+Local username/password login is **off** unless `LOCAL_LOGIN_ENABLED=true`
+is set. Turn it on for local development, or to let an admin in before
+OAuth is configured, and back off once OAuth works. While it is off the
+login screen offers only Wikimedia, the server refuses password sign-in,
+and the admin screen makes no passwords.
 
 ## Access levels
 

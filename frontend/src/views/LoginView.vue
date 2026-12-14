@@ -59,8 +59,13 @@ async function submit() {
         Log in with Wikimedia
       </CdxButton>
 
-      <CdxMessage v-else type="notice" style="margin-top: 1.5rem">
+      <CdxMessage v-else-if="session.methods.local" type="notice" style="margin-top: 1.5rem">
         Wikimedia login is not configured on this server. Use a local account below.
+      </CdxMessage>
+
+      <CdxMessage v-else type="error" style="margin-top: 1.5rem">
+        No way to sign in is configured on this server. An administrator needs to set up
+        Wikimedia login.
       </CdxMessage>
 
       <form v-if="session.methods.local" style="margin-top: 1.5rem" @submit.prevent="submit">

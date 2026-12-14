@@ -30,6 +30,7 @@ class UserActions
         private readonly EntityManagerInterface $em,
         private readonly ActivityLogger $log,
         private readonly AccessControl $access,
+        private readonly \JuryTool\Service\AuthService $auth,
     ) {
     }
 
@@ -92,10 +93,17 @@ class UserActions
             throw DomainException::badRequest('A valid role is required.');
         }
 
-        $password = Json::optionalString($body, 'password') ?? $this->generatePassword();
+        // With local login off a password could never be used, so none is
+        // made: the account is the person's Wikimedia username, with its
+        // role ready for their first sign-in through Wikimedia.
+        $password = $this->auth->localLoginEnabled()
+            ? (Json::optionalString($body, 'password') ?? $this->generatePassword())
+            : null;
 
         $user = new User($username, $role);
-        $user->setPassword($password);
+        if ($password !== null) {
+            $user->setPassword($password);
+        }
         $user->setEmail(Json::optionalString($body, 'email'));
 
         $this->em->persist($user);
@@ -467,6 +475,12 @@ class UserActions
     {
         $actor = $this->actor($request);
         $user = $this->find($args['id']);
+
+        if (!$this->auth->localLoginEnabled()) {
+            throw DomainException::forbidden(
+                'Local login is disabled on this server, so passwords are not used. People sign in with Wikimedia.'
+            );
+        }
 
         $password = Json::optionalString(Json::body($request), 'password') ?? $this->generatePassword();
 

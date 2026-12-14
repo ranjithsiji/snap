@@ -688,7 +688,7 @@ async function createUser() {
         <CdxButton @click="loadUsers">Search</CdxButton>
         <span class="spacer"></span>
         <CdxButton action="progressive" weight="primary" @click="createOpen = true">
-          New local account
+          {{ session.methods.local ? 'New local account' : 'Add account' }}
         </CdxButton>
       </div>
 
@@ -751,7 +751,10 @@ async function createUser() {
                        password: the endpoint sets one either way, and
                        gating on hasLocalPassword left an account that
                        never had one with no way to be given one. -->
+                  <!-- Only while local login is on: with it off a password
+                       could not be used, and the server refuses to set one. -->
                   <CdxButton
+                    v-if="session.methods.local"
                     weight="quiet"
                     :disabled="busy"
                     @click="resetPassword(user)"
@@ -1112,8 +1115,10 @@ async function createUser() {
 
   <CdxDialog
     v-model:open="createOpen"
-    title="New local account"
-    subtitle="For people who cannot sign in with Wikimedia OAuth"
+    :title="session.methods.local ? 'New local account' : 'Add account'"
+    :subtitle="session.methods.local
+      ? 'For people who cannot sign in with Wikimedia OAuth'
+      : 'Give someone a role before they first sign in with Wikimedia'"
     :primary-action="{
       label: 'Create account',
       actionType: 'progressive',
@@ -1140,7 +1145,13 @@ async function createUser() {
     </CdxField>
 
     <CdxMessage type="notice" inline>
-      A strong password will be generated and shown to you once.
+      <template v-if="session.methods.local">
+        A strong password will be generated and shown to you once.
+      </template>
+      <template v-else>
+        Local login is off, so no password is made. The person signs in with their Wikimedia
+        account of this name and has this role from their first sign-in.
+      </template>
     </CdxMessage>
   </CdxDialog>
 

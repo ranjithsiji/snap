@@ -7,7 +7,9 @@ import { api } from '@/api'
  */
 export const useSession = defineStore('session', () => {
   const user = ref(null)
-  const methods = ref({ wikimedia: false, local: true })
+  // Until the server says otherwise, offer nothing it may refuse: local
+  // login is opt-in (LOCAL_LOGIN_ENABLED).
+  const methods = ref({ wikimedia: false, local: false })
   const loaded = ref(false)
 
   const isAuthenticated = computed(() => user.value !== null)
