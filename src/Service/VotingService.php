@@ -66,6 +66,15 @@ class VotingService
             'juror' => $juror,
         ]);
 
+        // A juror votes on their own share of the round. Changing a vote
+        // they already cast stays allowed, including one cast before shares
+        // were enforced, so nothing already judged is stranded.
+        if ($existing === null && !$this->isAssigned($image, $juror)) {
+            throw new DomainException(
+                'This image is not in your share of the round. Each juror judges the images dealt to them.'
+            );
+        }
+
         if ($existing !== null) {
             $existing->setScore($score);
 
@@ -217,13 +226,6 @@ class VotingService
 
         $qb = $this->em->createQueryBuilder()
             ->select('ri', 'ci', 'COUNT(v.id) AS HIDDEN voteCount')
-            // Images dealt to this juror come first. Once their own list is
-            // done they spill over onto work left by absent jurors, so a
-            // round still finishes if someone stops participating.
-            ->addSelect('(CASE WHEN EXISTS (
-                SELECT 1 FROM ' . ImageAssignment::class . ' mineAssigned
-                WHERE mineAssigned.image = ri AND mineAssigned.juror = :juror
-            ) THEN 0 ELSE 1 END) AS HIDDEN isSpillover')
             // Skipped images sort last rather than disappearing, so a juror
             // who defers everything still gets shown their deferrals.
             ->addSelect('(CASE WHEN EXISTS (
@@ -240,8 +242,7 @@ class VotingService
                 WHERE mine.image = ri AND mine.juror = :juror
             )')
             ->groupBy('ri.id', 'ci.id')
-            ->orderBy('isSpillover', 'ASC')
-            ->addOrderBy('wasSkipped', 'ASC')
+            ->orderBy('wasSkipped', 'ASC')
             ->addOrderBy('voteCount', 'ASC')
             ->addOrderBy('ri.id', 'ASC')
             ->setParameter('round', $round)
@@ -249,14 +250,21 @@ class VotingService
             ->setMaxResults($limit);
 
         if ($applyQuorum) {
-            // An image that has its quorum is done, for everyone — the
-            // juror it was assigned to included. Assignment decides whose
-            // queue an image reaches first (isSpillover above), not whether
-            // it is still owed: exempting a juror's own assignments let an
-            // image that another juror had picked up and finished keep
-            // waiting in its assignee's queue, and kept a lowered quorum's
-            // surplus assignments alive — round 27 showed 216 images left
-            // for a juror of a round already 100% judged.
+            // A juror judges only the images dealt to them. With two jurors
+            // and a quorum of one, each gets half the round and only that
+            // half: there used to be a spillover, serving a juror who had
+            // finished their own share the other juror's unjudged images,
+            // so the faster juror took the slower one's share and the slower
+            // one found "All done" with most of their half never seen. A
+            // juror who cannot continue is replaced (their seat, and its
+            // images, pass to someone else) rather than worked around.
+            $qb->andWhere('EXISTS (
+                SELECT 1 FROM ' . ImageAssignment::class . ' mineAssigned
+                WHERE mineAssigned.image = ri AND mineAssigned.juror = :juror
+            )');
+
+            // And an image that has its quorum is done, which keeps a
+            // lowered quorum's surplus assignments from staying live.
             $qb->having('COUNT(v.id) < :quorum')->setParameter('quorum', $quorum);
         }
 
@@ -366,6 +374,16 @@ class VotingService
                 ->setParameter('round', $round)
                 ->setParameter('juror', $juror);
 
+            // The juror's own share, as in the queue — plus any image they
+            // already voted on, so a vote cast before shares were enforced
+            // can still be found and changed.
+            if ($round->getVotingMethod() !== VotingMethod::RankOrder) {
+                $qb->andWhere('(mine.id IS NOT NULL OR EXISTS (
+                    SELECT 1 FROM ' . ImageAssignment::class . ' share
+                    WHERE share.image = ri AND share.juror = :juror
+                ))');
+            }
+
             $qb->select($counting ? 'COUNT(ri.id)' : 'ri, ci, mine.score AS score, mine.comment AS comment');
 
             if (!$counting) {
@@ -432,6 +450,12 @@ class VotingService
              FROM ' . RoundImage::class . ' ri
              LEFT JOIN ' . Vote::class . ' mine WITH mine.image = ri AND mine.juror = :juror
              WHERE ri.round = :round AND ri.isDisqualified = false'
+             . ($round->getVotingMethod() !== VotingMethod::RankOrder
+                ? ' AND (mine.id IS NOT NULL OR EXISTS (
+                        SELECT 1 FROM ' . ImageAssignment::class . ' share
+                        WHERE share.image = ri AND share.juror = :juror
+                    ))'
+                : '')
         )->setParameters([
             'round' => $round,
             'juror' => $juror,
@@ -457,6 +481,14 @@ class VotingService
         return $round->getVotingMethod() === VotingMethod::Rating
             ? (int) ceil($round->getMaxRating() / 2) + 1
             : 1;
+    }
+
+    private function isAssigned(RoundImage $image, RoundJuror $juror): bool
+    {
+        return $this->em->getRepository(ImageAssignment::class)->findOneBy([
+            'image' => $image,
+            'juror' => $juror,
+        ]) !== null;
     }
 
     /** @return array<int, true> */
