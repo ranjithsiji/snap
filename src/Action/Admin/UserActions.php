@@ -497,11 +497,15 @@ class UserActions
         $limit = min(200, max(1, (int) ($query['limit'] ?? 50)));
         $offset = max(0, (int) ($query['offset'] ?? 0));
 
+        $campaign = (int) ($query['campaign'] ?? 0);
+
         $page = $this->log->recent(
             $limit,
             $offset,
             Json::optionalString($query, 'action'),
             Json::optionalString($query, 'actor'),
+            $campaign > 0 ? $campaign : null,
+            Json::optionalString($query, 'search'),
         );
 
         return Json::write($response, $page + [

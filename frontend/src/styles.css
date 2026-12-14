@@ -2563,3 +2563,17 @@ body {
   font-size: var(--font-size-x-small);
   color: var(--color-subtle);
 }
+
+/* The campaign filter beside the admin rounds table's search box. */
+.rounds-campaign-filter {
+  min-width: 16rem;
+  max-width: 24rem;
+}
+
+/* Page links under the admin activity log, with the range on the left. */
+.activity-pager {
+  flex-wrap: wrap;
+  gap: var(--spacing-100);
+  margin-top: var(--spacing-100);
+  font-size: var(--font-size-small);
+}

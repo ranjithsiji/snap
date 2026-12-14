@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { cdxIconAdd, cdxIconEdit, cdxIconRestore, cdxIconTrash, cdxIconUndo } from '@wikimedia/codex-icons'
 import {
   CdxButton,
@@ -17,6 +17,7 @@ import {
   CdxTextInput,
 } from '@wikimedia/codex'
 import DataTable from '@/components/DataTable.vue'
+import PageLinks from '@/components/PageLinks.vue'
 import { api } from '@/api'
 import { useSession } from '@/stores/session'
 import { formatNumber } from '@/format'
@@ -28,7 +29,16 @@ import { formatNumber } from '@/format'
 const router = useRouter()
 const session = useSession()
 
-const tab = ref('overview')
+const route = useRoute()
+
+// The open tab lives in the address (?tab=rounds), so a tab can be linked
+// to and survives a reload.
+const TABS = ['overview', 'users', 'projects', 'campaigns', 'rounds', 'archived', 'activity']
+const tab = ref(TABS.includes(route.query.tab) ? route.query.tab : 'overview')
+
+watch(tab, (name) => {
+  router.replace({ query: { ...route.query, tab: name === 'overview' ? undefined : name } })
+})
 const loading = ref(true)
 const busy = ref(false)
 const error = ref(null)
@@ -68,13 +78,34 @@ async function loadUsers() {
   roles.value = data.roles
 }
 
+// The log is paged and filtered by the server, so search, campaign and
+// action all reach the whole log rather than the page on screen.
+const ACTIVITY_PAGE = 50
+const activityPage = ref(1)
+const activityCampaign = ref('all')
+const activityMatched = ref(0)
+
+const activityPages = computed(() => Math.max(1, Math.ceil(activityMatched.value / ACTIVITY_PAGE)))
+
 async function loadActivity() {
-  const query = actionFilter.value ? `&action=${encodeURIComponent(actionFilter.value)}` : ''
-  const data = await api.get(`/admin/activity?limit=100${query}`)
+  const params = new URLSearchParams({
+    limit: String(ACTIVITY_PAGE),
+    offset: String((activityPage.value - 1) * ACTIVITY_PAGE),
+  })
+  if (actionFilter.value) params.set('action', actionFilter.value)
+  if (activityCampaign.value !== 'all') params.set('campaign', String(activityCampaign.value))
+  if (activitySearch.value.trim()) params.set('search', activitySearch.value.trim())
+
+  const data = await api.get(`/admin/activity?${params}`)
 
   activity.value = data.entries
-  activityTotal.value = data.total
+  activityMatched.value = data.total
   knownActions.value = data.actions
+
+  // The tab's own count is the whole log, not the filtered slice.
+  if (!actionFilter.value && activityCampaign.value === 'all' && !activitySearch.value.trim()) {
+    activityTotal.value = data.total
+  }
 }
 
 // --- Structure: projects, campaigns and rounds -------------------------
@@ -88,8 +119,57 @@ const rounds = ref([])
 // campaign.
 const activeCampaigns = computed(() => campaigns.value.filter((c) => !c.isArchived))
 const archivedCampaigns = computed(() => campaigns.value.filter((c) => c.isArchived))
-const activeRounds = computed(() => rounds.value.filter((r) => !r.campaignArchived))
-const archivedRounds = computed(() => rounds.value.filter((r) => r.campaignArchived))
+// The same rule as the juror's home page: a round is archived once it is
+// finalized — its votes are frozen — or once its campaign is archived. The
+// Rounds tab used to archive by campaign alone, so a finalized round sat
+// among the working rounds here while the home page listed it as
+// archived, and this Archived tab stood empty.
+const isArchivedRound = (r) => r.state === 'finalized' || r.campaignArchived
+const activeRounds = computed(() => rounds.value.filter((r) => !isArchivedRound(r)))
+const archivedRounds = computed(() => rounds.value.filter(isArchivedRound))
+
+// Narrowing a rounds table to one campaign. 'all' rather than null, so the
+// select always shows a chosen option. Kept separately per table: the
+// working and archived lists hold different campaigns.
+const ALL_CAMPAIGNS = 'all'
+const roundsCampaign = ref(ALL_CAMPAIGNS)
+const archivedRoundsCampaign = ref(ALL_CAMPAIGNS)
+
+/** The campaigns a list of rounds belongs to, as select options, A–Z. */
+function campaignOptions(list) {
+  const names = new Map()
+  for (const r of list) names.set(r.campaignId, r.campaignName)
+
+  return [
+    { value: ALL_CAMPAIGNS, label: `All campaigns (${names.size})` },
+    ...[...names]
+      .sort((a, b) => String(a[1]).localeCompare(String(b[1])))
+      .map(([id, name]) => ({ value: id, label: name })),
+  ]
+}
+
+const roundCampaignOptions = computed(() => campaignOptions(activeRounds.value))
+const archivedRoundCampaignOptions = computed(() => campaignOptions(archivedRounds.value))
+
+const shownRounds = computed(() =>
+  roundsCampaign.value === ALL_CAMPAIGNS
+    ? activeRounds.value
+    : activeRounds.value.filter((r) => r.campaignId === roundsCampaign.value),
+)
+const shownArchivedRounds = computed(() =>
+  archivedRoundsCampaign.value === ALL_CAMPAIGNS
+    ? archivedRounds.value
+    : archivedRounds.value.filter((r) => r.campaignId === archivedRoundsCampaign.value),
+)
+
+// A campaign that leaves the list — archived, deleted — must not leave
+// its table filtered down to nothing.
+watch(roundCampaignOptions, (options) => {
+  if (!options.some((o) => o.value === roundsCampaign.value)) roundsCampaign.value = ALL_CAMPAIGNS
+})
+watch(archivedRoundCampaignOptions, (options) => {
+  if (!options.some((o) => o.value === archivedRoundsCampaign.value)) archivedRoundsCampaign.value = ALL_CAMPAIGNS
+})
 
 // Column declarations. The table needs to know a key to sort and search
 // on; how a cell looks is still up to a #cell-<key> slot.
@@ -133,23 +213,33 @@ function formatShortTime(iso) {
   return shortTimeFormat.format(new Date(iso))
 }
 
-// The activity log is a feed rather than a table, so it keeps a plain
-// search of its own.
 const activitySearch = ref('')
 
-const filteredActivity = computed(() => {
-  const needle = activitySearch.value.trim().toLowerCase()
+// The page the server returned; filtering happens there.
+const filteredActivity = computed(() => activity.value)
 
-  if (needle === '') {
-    return activity.value
-  }
+const activityCampaignOptions = computed(() => [
+  { value: 'all', label: 'All campaigns' },
+  ...[...campaigns.value]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((c) => ({ value: c.id, label: c.isArchived ? `${c.name} (archived)` : c.name })),
+])
 
-  return activity.value.filter((entry) =>
-    [entry.actor, entry.summary, entry.action, entry.ipAddress].some((field) =>
-      String(field ?? '').toLowerCase().includes(needle),
-    ),
-  )
+// Any filter change starts again at page one; typing waits for a pause
+// rather than asking the server on every keystroke.
+let activitySearchTimer = null
+watch(activitySearch, () => {
+  clearTimeout(activitySearchTimer)
+  activitySearchTimer = setTimeout(() => {
+    activityPage.value = 1
+    loadActivity()
+  }, 300)
 })
+watch(activityCampaign, () => {
+  activityPage.value = 1
+  loadActivity()
+})
+watch(activityPage, () => loadActivity())
 
 const roundColumns = [
   { key: 'name', label: 'Round' },
@@ -365,7 +455,10 @@ onMounted(async () => {
   }
 })
 
-watch(actionFilter, loadActivity)
+watch(actionFilter, () => {
+  activityPage.value = 1
+  loadActivity()
+})
 
 /** Runs an admin action, refreshing the affected lists afterwards. */
 async function run(fn, successMessage) {
@@ -516,7 +609,7 @@ async function createUser() {
       <CdxTab name="projects" :label="`Projects (${projects.length})`" />
       <CdxTab name="campaigns" :label="`Campaigns (${activeCampaigns.length})`" />
       <CdxTab name="rounds" :label="`Rounds (${activeRounds.length})`" />
-      <CdxTab name="archived" :label="`Archived (${archivedCampaigns.length})`" />
+      <CdxTab name="archived" :label="`Archived (${archivedCampaigns.length + archivedRounds.length})`" />
       <CdxTab name="activity" :label="`Activity (${activityTotal})`" />
     </CdxTabs>
 
@@ -786,10 +879,18 @@ async function createUser() {
     <template v-else-if="tab === 'rounds'">
       <DataTable
         :columns="roundColumns"
-        :rows="activeRounds"
+        :rows="shownRounds"
         search-placeholder="Search rounds…"
-        empty-text="No rounds yet."
+        :empty-text="roundsCampaign === ALL_CAMPAIGNS ? 'No rounds yet.' : 'This campaign has no rounds yet.'"
       >
+        <template #toolbar>
+          <CdxSelect
+            v-model:selected="roundsCampaign"
+            :menu-items="roundCampaignOptions"
+            class="rounds-campaign-filter"
+            aria-label="Filter rounds by campaign"
+          />
+        </template>
         <template #cell-name="{ row }">
           <a href="#" @click.prevent="router.push({ name: 'round', params: { id: row.id } })">
             {{ row.name }}
@@ -894,13 +995,22 @@ async function createUser() {
         </template>
       </DataTable>
 
-      <h2 class="section-title" style="margin-top: 1.5rem">Rounds in archived campaigns</h2>
+      <h2 class="section-title" style="margin-top: 1.5rem">Archived rounds</h2>
+      <p class="muted" style="margin-top: 0">Finalized rounds, and every round of an archived campaign.</p>
       <DataTable
-        :columns="roundColumns.filter((c) => c.key !== 'actions')"
-        :rows="archivedRounds"
+        :columns="roundColumns"
+        :rows="shownArchivedRounds"
         search-placeholder="Search archived rounds…"
-        empty-text="No rounds in archived campaigns."
+        empty-text="No archived rounds. A round moves here once it is finalized."
       >
+        <template #toolbar>
+          <CdxSelect
+            v-model:selected="archivedRoundsCampaign"
+            :menu-items="archivedRoundCampaignOptions"
+            class="rounds-campaign-filter"
+            aria-label="Filter archived rounds by campaign"
+          />
+        </template>
         <template #cell-name="{ row }">
           <a href="#" @click.prevent="router.push({ name: 'round', params: { id: row.id } })">
             {{ row.name }}
@@ -908,6 +1018,29 @@ async function createUser() {
         </template>
         <template #cell-state="{ row }">
           <CdxInfoChip class="state-chip" :class="`state-${row.state}`">{{ row.state }}</CdxInfoChip>
+        </template>
+        <template #cell-actions="{ row }">
+          <div class="row" style="gap: 0.25rem; justify-content: flex-end">
+            <!-- The way back from an accidental finalize, which moved here
+                 with the finalized rounds themselves. -->
+            <CdxButton
+              v-if="row.state === 'finalized'"
+              weight="quiet"
+              action="progressive"
+              :disabled="busy"
+              @click="pendingReopen = row"
+            >
+              <CdxIcon :icon="cdxIconUndo" /> Reopen
+            </CdxButton>
+            <CdxButton
+              action="destructive"
+              weight="quiet"
+              :disabled="busy"
+              @click="pendingDelete = { kind: 'round', item: row }"
+            >
+              <CdxIcon :icon="cdxIconTrash" /> Delete
+            </CdxButton>
+          </div>
         </template>
       </DataTable>
     </template>
@@ -925,10 +1058,16 @@ async function createUser() {
           :menu-items="actionOptions"
           style="max-width: 18rem"
         />
+        <CdxSelect
+          v-model:selected="activityCampaign"
+          :menu-items="activityCampaignOptions"
+          class="rounds-campaign-filter"
+          aria-label="Filter the log by campaign"
+        />
         <span class="spacer"></span>
         <span class="muted">
-          {{ formatNumber(filteredActivity.length) }} of
-          {{ formatNumber(activityTotal) }} entries
+          <template v-if="activityMatched === activityTotal">{{ formatNumber(activityTotal) }} entries</template>
+          <template v-else>{{ formatNumber(activityMatched) }} of {{ formatNumber(activityTotal) }} entries</template>
         </span>
       </div>
 
@@ -956,6 +1095,17 @@ async function createUser() {
           <span class="feed-summary" :title="entry.summary">{{ entry.summary }}</span>
           <code class="action-code">{{ entry.action }}</code>
         </div>
+      </div>
+
+      <div v-if="activityPages > 1" class="row activity-pager">
+        <span class="muted">
+          Entries {{ formatNumber((activityPage - 1) * ACTIVITY_PAGE + 1) }}–{{
+            formatNumber(Math.min(activityPage * ACTIVITY_PAGE, activityMatched))
+          }}
+          of {{ formatNumber(activityMatched) }}
+        </span>
+        <span class="spacer"></span>
+        <PageLinks v-model:page="activityPage" :pages="activityPages" label="Activity log pages" />
       </div>
     </template>
   </template>

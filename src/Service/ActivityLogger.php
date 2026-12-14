@@ -111,14 +111,22 @@ class ActivityLogger
         ?string $action = null,
         ?string $actor = null,
         ?int $campaignId = null,
+        ?string $search = null,
     ): array {
-        $build = function (bool $counting) use ($action, $actor, $campaignId) {
+        $build = function (bool $counting) use ($action, $actor, $campaignId, $search) {
             $qb = $this->em->createQueryBuilder()
                 ->from(ActivityLog::class, 'l')
                 ->select($counting ? 'COUNT(l.id)' : 'l');
 
             if ($campaignId !== null) {
                 $qb->andWhere('l.campaignId = :campaign')->setParameter('campaign', $campaignId);
+            }
+
+            // Searched in the database, so it covers the whole log and not
+            // just the page on screen.
+            if ($search !== null && trim($search) !== '') {
+                $qb->andWhere('(l.summary LIKE :search OR l.actorUsername LIKE :search OR l.action LIKE :search)')
+                    ->setParameter('search', '%' . addcslashes(trim($search), '%_\\') . '%');
             }
 
             if ($action !== null && $action !== '') {

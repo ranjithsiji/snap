@@ -56,7 +56,7 @@ const problems = [
   },
   {
     q: 'I finalized a round by mistake.',
-    a: 'An administrator can reopen it from the Rounds tab of the admin dashboard. It comes back paused, so voting does not restart until someone activates it. This is refused once a later round has been created from it.',
+    a: 'An administrator can reopen it from the Archived tab of the admin dashboard, where finalized rounds are listed. It comes back paused, so voting does not restart until someone activates it. This is refused once a later round has been created from it.',
   },
 ]
 </script>
